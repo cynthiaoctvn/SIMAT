@@ -50,12 +50,13 @@ async function rerunSpec(req, res) {
     const { queueUrl } = await triggerRerunSpec(finalSpec);
 
     // Simpan informasi test run terbaru
-    await saveLatestTestRun({
+    saveLatestTestRun({
       scope,
       target: finalSpec,
+    }).catch(err => {
+      console.error("saveLatestTestRun gagal (non fatal):", err.message);
     });
 
-    // Response sukses
     return res.json({
       message: "Successfully triggered Jenkins rerun",
       queueUrl,
