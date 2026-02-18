@@ -2,31 +2,52 @@ const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 
 async function reopenTask(taskId, userId) {
-  const task = await prisma.task_management.findUnique({
+  const oldTask = await prisma.task_management.findUnique({
     where: { id: Number(taskId) },
   });
 
-  if (!task) {
+  if (!oldTask) {
     throw new Error("Issue not found");
   }
 
   // hanya boleh reopen kalau status Done
-  if (task.status !== "Done") {
+  if (oldTask.status !== "Done") {
     throw new Error("Issue has not been marked as Done");
   }
 
-  return prisma.task_management.update({
-    where: { id: task.id },
+  // Create issue baru
+  const newTask = await prisma.task_management.create({
     data: {
-      status: "To Do",          // balikin ke To Do
-      reopenedAt: new Date(),   // waktu reopen
-      reopenedBy: userId,       // siapa yang reopen
+      testSpecId: oldTask.testSpecId,
+      suiteName: oldTask.suiteName,
+      title: oldTask.title,
+      assignDevId: oldTask.assignDevId,
+      priority: oldTask.priority,
+      status: "To Do",
+      notes: oldTask.notes,
+
+      task_code: "TEMP",
+      relatedTaskId: oldTask.task_code, 
+
+      reopenedAt: new Date(),
+      reopenedBy: userId,
     },
+  });
+
+  // Generate task_code baru berdasarkan id
+  const formattedCode = `IS-${String(newTask.id).padStart(3, "0")}`;
+
+  const updatedTask = await prisma.task_management.update({
+    where: { id: newTask.id },
+    data: { task_code: formattedCode },
     include: {
       reopened_by: { select: { id: true, username: true } },
     },
   });
+
+  return updatedTask;
 }
+
 
 async function completeTask(taskId) {
   const task = await prisma.task_management.findUnique({

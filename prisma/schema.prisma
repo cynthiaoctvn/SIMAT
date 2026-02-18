@@ -19,25 +19,29 @@ model user {
 }
 
 model task_management {
-  id          Int       @id @default(autoincrement())
-  suiteName   String
-  title       String
-  priority    String
-  status      String
-  notes       String
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @default(now()) @updatedAt
-  assignDevId Int
-  reopenedAt  DateTime? @db.DateTime(0)
-  reopenedBy  Int?
-  is_hidden   Boolean   @default(false)
-  assignDev   user      @relation("AssignedDev", fields: [assignDevId], references: [id], map: "fk_task_assignDevId")
-  reopened_by user?     @relation("ReopenedBy", fields: [reopenedBy], references: [id], onUpdate: NoAction, map: "fk_task_reopened_by")
-  testSpecId  Int?
-  testSpec    test_specs? @relation(fields: [testSpecId], references: [id], map: "fk_task_testSpecId")
+  id            Int       @id @default(autoincrement())
+  task_code     String    @unique 
+  relatedTaskId String?   
 
-  @@index([assignDevId], map: "fk_task_assignDevId")
-  @@index([reopenedBy], map: "fk_task_reopened_by")
+  suiteName     String
+  title         String
+  priority      String
+  status        String
+  notes         String
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @default(now()) @updatedAt
+  assignDevId   Int
+  reopenedAt    DateTime? @db.DateTime(0)
+  reopenedBy    Int?
+  is_hidden     Boolean   @default(false)
+
+  assignDev     user      @relation("AssignedDev", fields: [assignDevId], references: [id], map: "fk_task_assignDevId")
+  reopened_by   user?     @relation("ReopenedBy", fields: [reopenedBy], references: [id], onUpdate: NoAction, map: "fk_task_reopened_by")
+  testSpecId    Int?
+  testSpec      test_specs? @relation(fields: [testSpecId], references: [id], map: "fk_task_testSpecId")
+
+  @@index([assignDevId])
+  @@index([reopenedBy])
   @@index([testSpecId])
 }
 

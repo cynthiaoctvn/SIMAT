@@ -50,18 +50,31 @@ async function createDefect(payload) {
     throw new Error("test specs not found");
   }
 
-  // create -> insert record baru ke table task management
-  return prisma.task_management.create({
+  // create defect
+  const newTask = await prisma.task_management.create({
     data: {
-      testSpecId: testSpec.id,         
-      suiteName: testSpec.suiteName, // untuk di ui
+      testSpecId: testSpec.id,
+      suiteName: testSpec.suiteName,
       title,
       assignDevId: Number(assignDevId),
       priority: normalizePriority(priority),
       status: "To Do",
       notes: notes?.trim(),
+      task_code: "TEMP",
     },
   });
+
+  // generate format IS-001
+  const formattedCode = `IS-${String(newTask.id).padStart(3, "0")}`;
+
+  // update task_code dengan format final
+  const updatedTask = await prisma.task_management.update({
+    where: { id: newTask.id },
+    data: { task_code: formattedCode },
+  });
+
+  return updatedTask;
+
 }
 
 // service ambil defect aktif based on testspecid
