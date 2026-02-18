@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { useAuth } from "../context/AuthContext";
@@ -60,13 +60,41 @@ export default function Navbar() {
     }
   };
 
+  // DROPDOWN REF
+  const [menuOpen, setMenuOpen] = useState(null);
+  
+  const dropdownRef = useRef(null);
+  
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target)
+      ) {
+        setIsDropdownOpen(false);
+      }
+    }
+
+    if (isDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isDropdownOpen]);
+
+
   return (
     <nav className="fixed top-0 right-0 left-[260px] h-20 bg-white shadow-sm border-b border-gray-200 px-6 pt-4 z-40">
       <div className="flex items-center justify-between">
         <div>
         </div>
 
-        <div className="relative">
+        <div 
+          ref={dropdownRef}
+          className="relative"
+        >
           {/* BUTTON USER (Avatar + Username) */}
           <button
             onClick={toggleDropdown}
