@@ -3,7 +3,10 @@ const { resolveQueue } = require("../Services/jenkinsQueueResolver");
 const { getBuildProgress } = require("../Services/jenkinsProgress");
 const { get } = require("../Routes/jenkinsRoutes");
 const { saveLatestTestRun } = require("../Services/saveLatestTestRun");
-const defectServices = require("../Services/defectServices"); 
+const prisma = require("../utils/prisma"); // pakai prisma shared
+const DefectService = require("../Services/defectServices");
+
+const defectService = new DefectService(prisma);
 
 async function rerunSpec(req, res) {
   try {
@@ -24,7 +27,7 @@ async function rerunSpec(req, res) {
 
     // Ambil defect aktif berdasarkan testSpecId
     const activeDefect =
-      await defectServices.getActiveDefectByTestSpecId(testSpecId);
+      await defectService.getActiveIssueByTestSpecId(testSpecId);
 
     // Mengatur rerun berdasarkan status defect & role
     if (activeDefect) {

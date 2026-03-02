@@ -1,7 +1,4 @@
-/** Mengecek role user dari req.user
- * - Jika role sesuai → lanjut
- * - Jika tidak → tolak akses
- */
+// Mengecek role user dari req.user
 module.exports = function (...allowedRoles) {
   return (req, res, next) => {
     // Ambil role user dari hasil decode JWT

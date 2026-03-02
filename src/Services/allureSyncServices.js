@@ -1,84 +1,152 @@
-// Util untuk membaca & parsing hasil Allure (JSON → array test case)
-const { readAllureResults } = require("../utils/allureReader");
-// Prisma Client untuk akses database
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
-// Util untuk mencari file screenshot dari object test Allure sekaligus menyimpannya
-const { getScreenshotFromTest, saveAllureScreenshot  } = require("../utils/allureScreenshot");
 const path = require("path");
-// Path folder allure-results (diambil dari .env)
-const ALLURE_RESULT_DIR = process.env.ALLURE_RESULTS_PATH;
+const { readAllureResults } = require("../utils/allureReader");
+const {
+  getScreenshotFromTest,
+  saveAllureScreenshot,
+} = require("../utils/allureScreenshot");
 
-/**
- * Untuk melakukan sinkronisasi hasil test Allure ke dalam database
- */
-async function syncAllureToDatabase() {
-  // Validasi konfigurasi environment
-  if (!ALLURE_RESULT_DIR) {
-    throw new Error(
-      "ALLURE_RESULTS_PATH hasn't been configured in the .env file."
-    );
+class AllureSyncService {
+  constructor(prisma) {
+    this.prisma = prisma;
+    this.ALLURE_RESULT_DIR = process.env.ALLURE_RESULTS_PATH;
+
+    if (!this.ALLURE_RESULT_DIR) {
+      throw new Error(
+        "ALLURE_RESULTS_PATH hasn't been configured in the .env file."
+      );
+    }
   }
 
-  /** Baca & parsing hasil Allure **/
-  const results = readAllureResults();
+  async syncAllureToDatabase() {
+    const results = readAllureResults();
 
-  /** Hitung summary hasil test */
-  const totalPass = results.filter(r => r.status === "passed").length;
-  const totalFail = results.filter(r => r.status === "failed").length;
-  const totalBroken = results.filter(r => r.status === "broken").length;
+    const summary = this.calculateSummary(results);
 
-  const status =
-    totalFail + totalBroken > 0 ? "FAILED" : "PASSED";
+    const testRun = await this.upsertTestRun(summary);
 
-  /** Upsert data test_run */
-  const testRun = await prisma.test_run.upsert({
-    where: {
-      scope_scopeValue: {
+    await this.syncTestSpecs(results, testRun.id);
+
+    console.log("Allure sync finished!");
+
+    return {
+      total: results.length,
+      ...summary,
+    };
+  }
+
+  calculateSummary(results) {
+    const totalPass = results.filter(r => r.status === "passed").length;
+    const totalFail = results.filter(r => r.status === "failed").length;
+    const totalBroken = results.filter(r => r.status === "broken").length;
+
+    const status =
+      totalFail + totalBroken > 0 ? "FAILED" : "PASSED";
+
+    return { totalPass, totalFail, totalBroken, status };
+  }
+
+  async upsertTestRun({ totalPass, totalFail, status }) {
+    return this.prisma.test_run.upsert({
+      where: {
+        scope_scopeValue: {
+          scope: "ALL",
+          scopeValue: "ALL",
+        },
+      },
+      update: {
+        totalPass,
+        totalFail,
+        status,
+        executedAt: new Date(),
+        allureUrl: "/job/eksekusi-ulang/allure",
+      },
+      create: {
         scope: "ALL",
         scopeValue: "ALL",
+        totalPass,
+        totalFail,
+        status,
+        executedAt: new Date(),
+        allureUrl: "/job/eksekusi-ulang/allure",
       },
-    },
-    update: {
-      totalPass,
-      totalFail,
-      status,
-      executedAt: new Date(),
-      allureUrl: "/job/eksekusi-ulang/allure",
-    },
-    create: {
-      scope: "ALL",
-      scopeValue: "ALL",
-      totalPass,
-      totalFail,
-      status,
-      executedAt: new Date(),
-      allureUrl: "/job/eksekusi-ulang/allure",
-    },
-  });
+    });
+  }
 
-  /** Loop seluruh test case hasil Allure */
-  for (const test of results) {
+  async syncTestSpecs(results, runId) {
+    for (const test of results) {
 
-    // Ambil suiteName dari label Allure
+      const testName = test.name || "UNKNOWN_TEST";
+
+      if (this.isHook(testName)) {
+        console.log("SKIP HOOK ENTRY:", testName);
+        continue;
+      }
+
+      const {
+        suiteName,
+        specPath,
+        statusUpper,
+        durationMs,
+        errorMessage,
+        screenshotFileName,
+        testCaseId,
+      } = this.extractTestData(test);
+
+      await this.prisma.test_specs.upsert({
+        where: {
+          specPath_testName: {
+            specPath,
+            testName,
+          },
+        },
+        update: {
+          testCaseId,
+          suiteName,
+          testName,
+          status: statusUpper,
+          durationMs,
+          errorMessage,
+          screenshotUrl: screenshotFileName
+            ? path.basename(screenshotFileName)
+            : null,
+          specPath,
+          lastRunAt: new Date(),
+          runId,
+        },
+        create: {
+          testCaseId,
+          suiteName,
+          testName,
+          status: statusUpper,
+          durationMs,
+          errorMessage,
+          screenshotUrl: screenshotFileName
+            ? path.basename(screenshotFileName)
+            : null,
+          specPath,
+          lastRunAt: new Date(),
+          runId,
+        },
+      });
+    }
+  }
+
+  extractTestData(test) {
     const suiteLabel = test.labels?.find(l => l.name === "suite");
     const suiteName = suiteLabel?.value || "UNKNOWN";
 
-    // Identitas spec file
     const fileLabel = test.labels?.find(l => l.name === "file");
     const specPath =
       fileLabel?.value || test.fullName || "UNKNOWN_SPEC";
 
-    // Informasi dasar test
     const testName = test.name || "UNKNOWN_TEST";
+
     const statusUpper =
       (test.status || "unknown").toUpperCase();
-    
-    // Durasi test (ms)
+
     const durationMs =
       test.stop && test.start ? test.stop - test.start : 0;
 
-    // Error message hanya untuk FAILED / BROKEN
     const errorMessage =
       ["failed", "broken"].includes(test.status || "")
         ? test.statusDetails?.message ||
@@ -86,76 +154,35 @@ async function syncAllureToDatabase() {
           null
         : null;
 
-    /** Handle screenshot attachment (jika ada) */
     const screenshotFileName = getScreenshotFromTest(test);
 
     if (screenshotFileName) {
       saveAllureScreenshot(
-        ALLURE_RESULT_DIR,
+        this.ALLURE_RESULT_DIR,
         screenshotFileName
       );
     }
 
-    // Skip hook entries (before/after hooks)
-    const isHook = (name = "") =>
-      /hook/i.test(name) ||
-      /before all|after all|before each|after each/i.test(name);
+    const testCaseId =
+      test.testCaseId || `${specPath}::${testName}`;
 
-    if (isHook(testName)) {
-      console.log("SKIP HOOK ENTRY:", testName);
-      continue;
-    }
-
-    const testCaseId = test.testCaseId || `${specPath}::${testName}`;
-
-    /** Upsert test_specs (per test case) */
-    await prisma.test_specs.upsert({
-      where: {
-        specPath_testName: {
-          specPath,
-          testName,
-        },
-      },
-      update: {
-        testCaseId,
-        suiteName,
-        testName,
-        status: statusUpper,
-        durationMs,
-        errorMessage,
-        screenshotUrl: screenshotFileName
-          ? path.basename(screenshotFileName)
-          : null,
-        specPath,
-        lastRunAt: new Date(),
-        runId: testRun.id,
-      },
-      create: {
-        testCaseId,
-        suiteName,
-        testName,
-        status: statusUpper,
-        durationMs,
-        errorMessage,
-        screenshotUrl: screenshotFileName
-          ? path.basename(screenshotFileName)
-          : null,
-        specPath,
-        lastRunAt: new Date(),
-        runId: testRun.id,
-      },
-    });
+    return {
+      suiteName,
+      specPath,
+      statusUpper,
+      durationMs,
+      errorMessage,
+      screenshotFileName,
+      testCaseId,
+    };
   }
 
-  console.log("Allure sync finished!");
-
-  // Return summary untuk response API
-  return {
-    total: results.length,
-    totalPass,
-    totalFail,
-    totalBroken,
-  };
+  isHook(name = "") {
+    return (
+      /hook/i.test(name) ||
+      /before all|after all|before each|after each/i.test(name)
+    );
+  }
 }
 
-module.exports = { syncAllureToDatabase };
+module.exports = AllureSyncService;

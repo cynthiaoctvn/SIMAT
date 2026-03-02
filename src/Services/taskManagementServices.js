@@ -1,97 +1,96 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
-
-// get task based on query yang diberikan user
-exports.getTasks = async ({ user, query }) => {
-  // ambil query dari frontend
-  const {
-    status = "all",
-    priority = "all",
-    assignee = "all",
-    showHidden = "0",
-  } = query;
-
-  const where = {};
-
-  // default: task hidden tidak ditampilkan, kecuali fe manggil showhidden = 1
-  if (showHidden !== "1") {
-    where.is_hidden = false;
+class TaskManagementService {
+  constructor(prisma) {
+    this.prisma = prisma;
+    this.ALLOWED_STATUSES = ["To Do", "In Progress", "Done"];
   }
 
-  // filter status
-  if (status !== "all") 
-    where.status = status;
-
-  const normalizePriority = (p) => {
-    const v = (p || "").toLowerCase().trim();
+  // NORMALIZE PRIORITY
+  normalizePriority(priority) {
+    const v = (priority || "").toLowerCase().trim();
     if (v === "high") return "High";
     if (v === "medium") return "Medium";
     if (v === "low") return "Low";
-    return p; // fallback
-  };
-
-  // filter prioriy
-  if (priority !== "all") 
-    where.priority = normalizePriority(priority);
-
-  // dev hanya boleh lihat task miliknya sendiri
-  if (user.role === "dev") {
-    where.assignDevId = user.id;
-
-  // QA bisa filter task berdasarkan assignee
-  } else if (assignee !== "all") {
-    where.assignDevId = Number(assignee);
+    return priority; // fallback
   }
 
-  // query db
-  return prisma.task_management.findMany({
-    where,
-    include: {
-      assignDev: { 
-        select: { id: true, username: true } },
-    },
-    // urutkan dari task terbaru
-    orderBy: { created_at: "desc" },
-  });
-};
+  // GET TASKS (WITH FILTER)
+  async getTasks({ user, query }) {
+    const {
+      status = "all",
+      priority = "all",
+      assignee = "all",
+      showHidden = "0",
+    } = query;
 
-exports.updateTaskStatus = async ({ taskId, userId, newStatus }) => {
-  const allowed = ["To Do", "In Progress", "Done"];
+    const where = {};
 
-  // validasi status dari frontend
-  if (!allowed.includes(newStatus)) {
-    const err = new Error("Invalid status");
-    err.code = 400;
-    throw err;
+    // default: hidden tidak ditampilkan
+    if (showHidden !== "1") {
+      where.is_hidden = false;
+    }
+
+    // filter status
+    if (status !== "all") {
+      where.status = status;
+    }
+
+    // filter priority
+    if (priority !== "all") {
+      where.priority = this.normalizePriority(priority);
+    }
+
+    // authorization logic
+    if (user.role === "dev") {
+      where.assignDevId = user.id;
+    } else if (assignee !== "all") {
+      where.assignDevId = Number(assignee);
+    }
+
+    return this.prisma.task_management.findMany({
+      where,
+      include: {
+        assignDev: {
+          select: { id: true, username: true },
+        },
+      },
+      orderBy: { created_at: "desc" },
+    });
   }
 
-  // ambil task based on task id & id dev (authorization)
-  const task = await prisma.task_management.findFirst({
-    where: {
-      id: taskId,
-      assignDevId: userId,
-    },
-  });
+  // UPDATE TASK STATUS
+  async updateTaskStatus({ taskId, userId, newStatus }) {
+    if (!this.ALLOWED_STATUSES.includes(newStatus)) {
+      const err = new Error("Invalid status");
+      err.code = 400;
+      throw err;
+    }
 
-  // error
-  if (!task) {
-    const err = new Error("Task not found");
-    err.code = 404;
-    throw err;
+    const task = await this.prisma.task_management.findFirst({
+      where: {
+        id: Number(taskId),
+        assignDevId: userId,
+      },
+    });
+
+    if (!task) {
+      const err = new Error("Task not found");
+      err.code = 404;
+      throw err;
+    }
+
+    if (task.status === "Done" && newStatus !== "Done") {
+      const err = new Error(
+        "Completed assignments cannot be returned."
+      );
+      err.code = 400;
+      throw err;
+    }
+
+    return this.prisma.task_management.update({
+      where: { id: Number(taskId) },
+      data: { status: newStatus },
+    });
   }
+}
 
-  // task yang sudah done, tidak bisa balik
-  if (task.status === "Done" && newStatus !== "Done") {
-    const err = new Error(
-      "Completed assignments cannot be returned."
-    );
-    err.code = 400;
-    throw err;
-  }
-
-  // update task di db
-  return prisma.task_management.update({
-    where: { id: taskId },
-    data: { status: newStatus },
-  });
-};
+module.exports = TaskManagementService;

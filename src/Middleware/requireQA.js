@@ -1,7 +1,5 @@
-/** Middleware otorisasi khusus untuk role QA.
- * - Memastikan user memiliki role "qa"
- * - Membatasi endpoint tertentu agar hanya bisa diakses oleh QA
-*/
+// Membatasi endpoint tertentu agar hanya bisa diakses oleh QA
+
 module.exports = function (req, res, next) {
   // Pastikan user sudah terautentikasi
   if (!req.user) {

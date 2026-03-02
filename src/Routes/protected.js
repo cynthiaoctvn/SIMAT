@@ -1,39 +1,45 @@
-// Inisialisasi router Express
 const express = require("express");
 const router = express.Router();
-// Middleware autentikasi
-const authMiddleware = require("../Middleware/auth");
-// Middleware otorisasi berbasis role
-const role = require("../Middleware/role");
-// Controller user
-const userController = require("../Controllers/userController");
 
-// GET /dashboard Endpoint dashboard khusus untuk role QA
+const authMiddleware = require("../Middleware/auth");
+const role = require("../Middleware/role");
+
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient();
+
+// import class
+const UserService = require("../services/UserServices");
+const UserController = require("../controllers/UserController");
+
+// buat instance
+const userService = new UserService(prisma);
+const userController = new UserController(userService);
+
+// DASHBOARD QA
 router.get(
   "/dashboard",
-  authMiddleware,   // cek token & set req.user
-  role("qa"),       // hanya QA
+  authMiddleware,
+  role("qa"),
   (req, res) => {
     res.json({ message: "Dashboard khusus QA" });
   }
 );
 
-// GET /suites Endpoint untuk page dan data suites
+// SUITES
 router.get(
   "/suites",
-  authMiddleware, //  cek token & set req.user
-  role("qa", "developer"),// otorisasi role
+  authMiddleware,
+  role("qa", "developer"),
   (req, res) => {
     res.json({ message: "Data suites" });
   }
 );
 
-// /GET /developers Mengambil daftar user dengan role developer
+// DEVELOPERS
 router.get(
   "/developers",
-  authMiddleware, // cek token & set req.user
+  authMiddleware,
   userController.getDevelopers
 );
 
-// Export router untuk dipakai di app utama
 module.exports = router;
