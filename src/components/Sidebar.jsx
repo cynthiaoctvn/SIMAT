@@ -4,9 +4,9 @@ import Swal from "sweetalert2";
 import { useAuth } from "../context/AuthContext";
 
 export default function Sidebar() {
-  const navigate = useNavigate(); // redirect halaman
-  const location = useLocation(); // cek path
-  const { user, logout } = useAuth(); // auth/me ambil dari context
+  const navigate = useNavigate(); 
+  const location = useLocation(); 
+  const { user, logout } = useAuth(); 
 
   // role user: "qa" | "developer" | null
   const role = user?.role;
@@ -37,7 +37,7 @@ export default function Sidebar() {
       navigate("/login", { replace: true });
     } catch (err) {
       console.error("Logout failed", err);
-
+      // logout failed 
       Swal.fire({
         icon: 'error',
         title: 'Error',
@@ -72,21 +72,17 @@ export default function Sidebar() {
   ];
 
   const isActive = (item) => {
-    // kalau ada activeMatch, cek apakah pathname mengandung salah satu match
     if (item.activeMatch) {
       return item.activeMatch.some((path) => location.pathname.includes(path));
     }
-    // selain itu, cocokkan exact path
     return location.pathname === item.path;
   };
 
   //  Filter menu berdasarkan role
   const visibleMenuItems = menuItems.filter((item) => {
     if (role === "dev" && item.path === "/") {
-      // developer TIDAK bisa mengakses Dashboard
       return false;
     }
-    // selain dev (qa) boleh lihat semua
     return true;
   });
 

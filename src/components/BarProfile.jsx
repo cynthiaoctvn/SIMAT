@@ -6,10 +6,10 @@ import { useAuth } from "../context/AuthContext";
 export default function Navbar() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const { user, loading, logout } = useAuth();  
-  const navigate = useNavigate(); // redirect (navigasi)
+  const navigate = useNavigate();
 
   if (loading) {
-    return null; // return null agar gak render sidebar dll 
+    return null; 
   }
 
   const toggleDropdown = () => {
@@ -36,11 +36,10 @@ export default function Navbar() {
         reverseButtons: false
       });
   
-      // kalau klik cancel
       if (!result.isConfirmed) return;
   
       try {
-        await logout(); // AuthContext
+        await logout(); 
 
         navigate("/login");
       } catch (err) {
@@ -106,7 +105,6 @@ export default function Navbar() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
             </div>
-            {/* username dari AuthContext */}
             <span className="text-sm font-medium text-gray-700 capitalize">{user?.username}</span>
             <svg 
               className={`w-4 h-4 text-gray-600 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} 

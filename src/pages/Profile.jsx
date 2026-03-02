@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import API_BASE_URL from "../config/api";
 
 export default function EditProfile() {
-    const navigate = useNavigate(); // redirect page
+    const navigate = useNavigate(); 
     const { user, loading, refreshUser } = useAuth();
 
 
@@ -20,7 +21,6 @@ export default function EditProfile() {
 
     const [saving, setSaving] = useState(false);
 
-    // isi username dari authcontext
     useEffect(() => {
       if (user?.username) setUsername(user.username);
     }, [user?.username]);
@@ -28,7 +28,6 @@ export default function EditProfile() {
     if (loading) return <div>Checking session...</div>;
     if (!user) return <Navigate to="/login" replace />;
 
-  
     // HANDLE SUBMIT FORM
     const handleSubmit = async (e) => {
       e.preventDefault();
@@ -70,7 +69,7 @@ export default function EditProfile() {
 
       setSaving(true);
       try {
-        const res = await fetch("http://localhost:3000/auth/edit-profile", {
+        const res = await fetch(`${API_BASE_URL}/auth/edit-profile`, {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -112,7 +111,7 @@ export default function EditProfile() {
           showConfirmButton: false,
         });
 
-        await refreshUser(); // refresh authcontext agar navbar ikut update usn baru
+        await refreshUser(); 
 
         if (data.message.includes("login")) {
           navigate("/login", { replace: true });
@@ -135,7 +134,6 @@ export default function EditProfile() {
           setSaving(false);
         }
     };
-
 
   return (
   <div className="min-h-screen bg-gray-100 p-8 ml-[260px]">
@@ -206,57 +204,55 @@ export default function EditProfile() {
           </div>
         </div>
 
+        {/* New Password */}
+        <div className="mb-4">
+          <label className="text-sm text-gray-600">New Password</label>
 
-       {/* New Password */}
-      <div className="mb-4">
-        <label className="text-sm text-gray-600">New Password</label>
+          <div className="relative mt-1">
+            <input
+              type={showNewPassword ? "text" : "password"}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-gray-300 focus:outline-none pr-12"
+            />
 
-        <div className="relative mt-1">
-          <input
-            type={showNewPassword ? "text" : "password"}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-gray-300 focus:outline-none pr-12"
-          />
-
-          <button
-            type="button"
-            onClick={() => setShowNewPassword(!showNewPassword)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth={1.5}
-              stroke="currentColor"
-              className="w-5 h-5"
+            <button
+              type="button"
+              onClick={() => setShowNewPassword(!showNewPassword)}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             >
-              {showNewPassword ? (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"
-                />
-              ) : (
-                <>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-5 h-5"
+              >
+                {showNewPassword ? (
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                    d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"
                   />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                  />
-                </>
-              )}
-            </svg>
-          </button>
+                ) : (
+                  <>
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                    />
+                  </>
+                )}
+              </svg>
+            </button>
+          </div>
         </div>
-      </div>
-
 
         {/* Confirm Password */}
         <div className="mb-6">
@@ -277,7 +273,6 @@ export default function EditProfile() {
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             >
-              {/* SVG ASLI — TIDAK DIUBAH */}
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
@@ -310,7 +305,6 @@ export default function EditProfile() {
             </button>
           </div>
         </div>
-
 
         {/* Button Confirm */}
         <div className="flex justify-end">

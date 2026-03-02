@@ -1,13 +1,14 @@
 import { useState } from "react";
+import API_BASE_URL from "../config/api";
 
 export function useRerunTest() {
   const [isRerunning, setIsRerunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [rerunTestName, setRerunTestName] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | running | success | error
+  const [status, setStatus] = useState("idle"); 
 
   // =========================
-  // FUNCTION UTAMA: trigger rerun 1 testcase
+  // TRIGGER RERUN TESTCASE
   // =========================
   const rerun = async (testCase) => {
     console.log("RERUN INPUT:", testCase);
@@ -16,38 +17,33 @@ export function useRerunTest() {
       tc.name ?? tc.testName ?? tc.suiteName ?? "-";
 
     try {
-      // set state awal rerun
       setIsRerunning(true);
       setProgress(0);
       setRerunTestName(resolveTestName(testCase));
       setStatus("running");
 
-      // ambil testSpecId dari beberapa kemungkinan field
       const testSpecId = testCase?.id ?? testCase?.testSpecId;
       if (!testSpecId) {
         throw new Error("testSpecId was not found in the test case.");
       }
-      // untuk rerun spec
       if (!testCase?.specPath) {
         throw new Error("specPath was not found in the test case.");
       }
 
-      // trigger rerun ke backend (jenkins proxy)
-      const res = await fetch("http://localhost:3000/api/jenkins/rerun/spec", {
+      const res = await fetch(`${API_BASE_URL}/api/jenkins/rerun/spec`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include", // session/cookie auth
+        credentials: "include", 
         body: JSON.stringify({
-          scope: "SPEC", // rerun 1 spec file
-          target: testCase.specPath, // path
-          testSpecId, // id untuk backend guard
+          scope: "SPEC", 
+          target: testCase.specPath, 
+          testSpecId, 
         }),
       });
 
       // handle respon trigger
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        // backend kirim message
         const msg = payload?.message || "Rerun was rejected by the system.";
         throw new Error(msg);
       }
@@ -59,12 +55,11 @@ export function useRerunTest() {
       let buildNumber = null;
       while (!buildNumber) {
         const q = await fetch(
-          `http://localhost:3000/api/jenkins/queue/resolve?queueUrl=${encodeURIComponent(queueUrl)}`,
+          `${API_BASE_URL}/api/jenkins/queue/resolve?queueUrl=${encodeURIComponent(queueUrl)}`,
           { credentials: "include" }
         );
         const data = await q.json().catch(() => ({}));
         buildNumber = data.buildNumber;
-        // tunggu 2 detik sebelum coba lagi
         await new Promise((r) => setTimeout(r, 2000));
       }
 
@@ -72,7 +67,7 @@ export function useRerunTest() {
       let finished = false;
       while (!finished) {
         const p = await fetch(
-          `http://localhost:3000/api/jenkins/build/${buildNumber}/progress`,
+          `${API_BASE_URL}/jenkins/build/${buildNumber}/progress`,
           { credentials: "include" }
         );
         const data = await p.json().catch(() => ({}));
@@ -80,7 +75,6 @@ export function useRerunTest() {
         setProgress(data.progress ?? 0);
         finished = Boolean(data.finished);
 
-        // tunggu 2 detik sebelum polling lagi
         await new Promise((r) => setTimeout(r, 2000));
       }
 
@@ -88,10 +82,8 @@ export function useRerunTest() {
       setStatus("success");
       return true; 
     } catch (err) {
-      // error handling
       console.error(err);
       setStatus("error");
-      // lempar lagi supaya page bisa Swal message (403 reason, dsb)
       throw err;
     } finally {
       setIsRerunning(false);

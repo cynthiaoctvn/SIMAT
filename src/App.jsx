@@ -16,7 +16,6 @@ export default function App() {
   return (
     <Routes>
 
-      {/* Halaman terbuka tanpa login */}
       <Route
         path="/login"
         element={
@@ -26,9 +25,7 @@ export default function App() {
         }
       />
 
-      {/* Semua halaman berikut wajib login */}
       <Route element={<RequireAuth />}>
-        {/* CATCH ALL — jika page tidak ditemukan */}
         <Route path="*" element={<NotFound />} />
         <Route element={<MainLayout />}>
 
@@ -41,10 +38,11 @@ export default function App() {
             }
           />
 
-          {/* Suites bisa QA & Developer */}
-          <Route path="/suites" element={<Suites />} />
+          <Route 
+            path="/suites" 
+            element={<Suites />} 
+          />
 
-          {/* Task Management → semua role */}
           <Route
             path="/issues"
             element={<TaskManagement />}

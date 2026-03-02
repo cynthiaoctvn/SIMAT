@@ -3,64 +3,52 @@ import { Link } from 'react-router-dom';
 import { useRerunTest } from '../context/useRerunTest';
 import RerunLoadingModal from '../components/RerunLoadingModal';
 import Swal from 'sweetalert2';
+import API_BASE_URL from '../config/api';
 
 const ITEMS_PER_PAGE = 5;
-// export default function DetailSuites() {
 
 export default function TestCaseAccordion() {
-  // Menyimpan data user yang sedang login (default null sebelum berhasil di-fetch)
   const [user, setUser] = useState(null);
 
-  // Ambil data user login dari endpoint /auth/me (pakai cookie via credentials: "include")
   const fetchUser = async () => {
     try {
-      const res = await fetch("http://localhost:3000/auth/me", {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
         credentials: "include",
       });
-
-      // Jika response tidak OK, hentikan proses (tidak update state user)
       if (!res.ok) return;
-
-      // Parse JSON dan simpan ke state user
       const data = await res.json();
       setUser(data);
     } catch (err) {
-      // Logging error jika gagal fetch user
       console.error("FETCH USER ERROR:", err);
     }
   };
 
-  // Jalankan fetchUser sekali saat komponen pertama kali mount
   useEffect(() => {
     fetchUser();
   }, []);
 
-  // Ambil state & handler dari custom hook untuk rerun test
   const { rerun, isRerunning, progress, rerunTestName } = useRerunTest();
 
-  // Menyimpan status rerunning sebelumnya untuk mendeteksi transisi dari "running" -> "selesai"
   const [wasRerunning, setWasRerunning] = useState(false);
-  // Menyimpan id suite yang sedang dibuka di accordion
+
   const [expandedId, setExpandedId] = useState(null);
-  // Menyimpan data suite + testcases yang sudah dimapping untuk UI
+
   const [testSuites, setTestSuites] = useState([]);
-  // Flag loading saat fetch data
+
   const [loading, setLoading] = useState(true);
-  // State pagination page yang aktif
+
   const [currentPage, setCurrentPage] = useState(1);
-  // Filter status yang aktif: 'all' | 'passed' | 'failed'
+
   const [activeFilter, setActiveFilter] = useState('all');
-  // Keyword pencarian untuk filter by search
+
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Normalisasi status agar konsisten (BROKEN dianggap FAILED)
   const normalizeStatus = (status) => {
     if (status === 'PASSED') return 'PASSED';
     if (status === 'FAILED' || status === 'BROKEN') return 'FAILED';
     return status;
   };
 
-  // Format durasi dari ms ke "Xm Ys"
   const formatDuration = (ms) => {
     if (!ms) return '-';
     const sec = Math.floor(ms / 1000);
@@ -68,20 +56,17 @@ export default function TestCaseAccordion() {
     return `${min}m ${sec % 60}s`;
   };
 
-  // Menyimpan id testcase terakhir yang direrun
   const [lastRerunId, setLastRerunId] = useState(null);
 
-  // Ambil grouped testcases dari API 
   const fetchSuites = async () => {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:3000/api/grouped-testcases", {
+      const res = await fetch(`${API_BASE_URL}/api/grouped-testcases`, {
         credentials: "include",
       });
 
       const data = await res.json();
 
-      // Mapping hasil API -> struktur suite + testCases yang siap dipakai UI
       const mapped = data.map((suite, idx) => ({
         id: `${suite.parentCode}-${idx}`,
         parentCode: suite.parentCode,
@@ -102,26 +87,20 @@ export default function TestCaseAccordion() {
           runId: tc.runId,
         })),
       }));
-
-      // Simpan hasil mapping ke state utama
       setTestSuites(mapped);
       return mapped;
     } catch (err) {
-      // Logging error fetch suite
       console.error(err);
     } finally {
-      // Pastikan loading false baik sukses/gagal
       setLoading(false);
     }
   };
 
-  // Saat komponen mount: reset pagination ke page 1 lalu fetch data suite
   useEffect(() => {
     setCurrentPage(1);
     fetchSuites();
   }, []);
 
-  // Cek rerun setelah defect Done untuk validasi hasil verifikasi
   const isRerunAfterDone = (lastRunAt, doneUpdatedAt) => {
     if (!lastRunAt) return false;
     if (!doneUpdatedAt) return false;
@@ -129,14 +108,12 @@ export default function TestCaseAccordion() {
     return new Date(lastRunAt).getTime() > new Date(doneUpdatedAt).getTime();
   };
 
-  // Digunakan saat rerun selesai untuk cek status testcase
   const fetchTestCaseById = async (id) => {
-    const res = await fetch("http://localhost:3000/api/grouped-testcases", {
+    const res = await fetch(`${API_BASE_URL}/api/grouped-testcases`, {
       credentials: "include",
     });
     const data = await res.json();
 
-    // Loop semua suite lalu cari testcase yang id-nya match
     for (const suite of data) {
       const found = suite.testCases.find((tc) => tc.id === id);
       if (found) {
@@ -150,42 +127,32 @@ export default function TestCaseAccordion() {
     return null;
   };
 
-  // Jika tidak ada defect aktif atau defect disembunyikan, kembalikan null
   const fetchActiveDefectByTestSpecId = async (testSpecId) => {
     const res = await fetch(
-      `http://localhost:3000/api/defects/active?testSpecId=${testSpecId}`,
+      `${API_BASE_URL}/api/defects/active?testSpecId=${testSpecId}`,
       { credentials: "include" }
     );
-
-    // Kalau tidak OK, anggap tidak ada defect aktif
     if (!res.ok) return null;
 
     const json = await res.json();
     const defect = json?.data || null;
 
-    // Jika defect disembunyikan, treat sebagai tidak ada
     if (defect && (defect.is_hidden === true || String(defect.is_hidden) === "1")) {
       return null;
     }
     return defect;
   };
 
-  // SweetAlert notifikasi hasil rerun setelah proses rerun selesai
   useEffect(() => {
-    // Trigger hanya saat sebelumnya rerunning dan sekarang sudah tidak rerunning
     if (wasRerunning && !isRerunning) {
       (async () => {
-        // Kalau tidak ada id rerun terakhir, tidak perlu lanjut
         if (!lastRerunId) return;
-
-        // Ambil status testcase terbaru + defect terbaru
         const latest = await fetchTestCaseById(lastRerunId);
         const latestDefect = await fetchActiveDefectByTestSpecId(lastRerunId);
 
-        // Status terbaru testcase (PASSED/FAILED/null)
         const status = latest?.status || null;
 
-        // CASE: rerun berhasil PASSED -> tampilkan alert success dan refresh list
+        // rerun berhasil PASSED 
         if (status === "PASSED") {
           Swal.fire({
             icon: "success",
@@ -197,19 +164,17 @@ export default function TestCaseAccordion() {
             timer: 3000,
             timerProgressBar: true,
           });
-          await fetchSuites(); // refresh list
+          await fetchSuites(); 
           return;
         }
 
         // Rerun FAILED 
         if (status === "FAILED") {
-          // Cek apakah defect sudah Done (masuk fase verifikasi)
           const taskDone = latestDefect?.status === "Done";
-          // Cek apakah rerun dilakukan setelah defect Done terakhir diupdate (valid untuk verifikasi)
           const rerunValidNow = isRerunAfterDone(latest?.lastRunAt, latestDefect?.updated_at);
 
           if (taskDone && rerunValidNow) {
-            // Menampilkan pesan still failed seetelah rerun
+            // Menampilkan pesan still failed setelah rerun
             Swal.fire({
               icon: "error",
               title: "Re-run failed",
@@ -221,7 +186,7 @@ export default function TestCaseAccordion() {
               timerProgressBar: true,
             });
           } else {
-            // Jika rerun gagal
+            // Jika rerun gagal sebelum create issue
             Swal.fire({
               icon: "error",
               title: "Test case failed",
@@ -233,24 +198,19 @@ export default function TestCaseAccordion() {
               timerProgressBar: true,
             });
           }
-
-          // Refresh list setelah alert
           await fetchSuites();
         }
       })();
     }
 
-    // Update tracker status rerun sebelumnya
     setWasRerunning(isRerunning);
   }, [isRerunning, wasRerunning, rerunTestName, lastRerunId]);
 
   
-  // Toggle accordion: jika id sama -> tutup, kalau beda -> buka suite tersebut
   const toggleAccordion = (id) => {
     setExpandedId((prev) => (prev === id ? null : id));
   };
 
-  // Mengembalikan class badge sesuai status PASSED/FAILED
   const getStatusBadgeClass = (status) => {
     if (status === 'PASSED') return 'bg-green-100 text-green-700 min-w-[80px]';
     if (status === 'FAILED') return 'bg-red-100 text-red-700 min-w-[100px]';
@@ -281,7 +241,7 @@ export default function TestCaseAccordion() {
       return testCases.filter((tc) => tc.status === 'FAILED');
     }
 
-    return testCases; // all
+    return testCases; 
   };
 
   // Hitung jumlah passed/failed setelah filter status diterapkan
@@ -318,7 +278,7 @@ export default function TestCaseAccordion() {
       };
     }
 
-    // Saat issue  masih dikerjakan DEV: QA dilarang rerun, DEV boleh rerun
+    // Saat issue masih dikerjakan DEV, QA dilarang rerun dan DEV boleh rerun
     if (["To Do", "In Progress"].includes(taskStatus)) {
       if (role === "qa") {
         return {
@@ -329,7 +289,7 @@ export default function TestCaseAccordion() {
       return { disabled: false, reason: "" };
     }
 
-    // Saat issue  Done (fase verifikasi): DEV dilarang rerun, QA boleh rerun
+    // Saat issue Done, DEV dilarang rerun dan QA boleh rerun
     if (taskStatus === "Done") {
       if (role === "dev") {
         return {
@@ -339,11 +299,8 @@ export default function TestCaseAccordion() {
       }
       return { disabled: false, reason: "" };
     }
-
-    // Default fallback: rerun tetap boleh
     return { disabled: false, reason: "" };
   };
-
 
   // Apply filter status + filter search, lalu buang suite yang hasilnya kosong
   const filteredSuites = testSuites
@@ -362,7 +319,6 @@ export default function TestCaseAccordion() {
         testCases: searchFiltered,
       };
     })
-    // Hide suite kalau tidak ada testCase tersisa setelah filtering
     .filter((suite) => suite.testCases.length > 0);
 
   // Hitung total halaman pagination berdasarkan jumlah suite yang lolos filter
@@ -374,7 +330,6 @@ export default function TestCaseAccordion() {
     currentPage * ITEMS_PER_PAGE
   );
 
-  // Tampilkan loading UI jika sedang fetch
   if (loading) {
     return <div className="ml-[260px] p-8">Loading...</div>;
   }
@@ -450,12 +405,9 @@ export default function TestCaseAccordion() {
     document.body.removeChild(link);
   };
 
-  // ================== RENDER UI =================
-
+  // ================== UI =================
   return (
-    // Container utama halaman (offset sidebar + padding + full height)
     <div className="ml-[260px] p-8 min-h-screen">
-
       {/* Header Section */}
       <div className="flex justify-between items-start mb-6">
         <div>
@@ -466,7 +418,6 @@ export default function TestCaseAccordion() {
           <p className="text-gray-500 mt-1">Manage and monitor your test suites</p>
         </div>
 
-        {/* Tombol export report ke CSV */}
         <button
           onClick={exportToCSV}
           disabled={isExportDisabled}
@@ -481,7 +432,6 @@ export default function TestCaseAccordion() {
               : "Export Report"
           }
         >
-          {/* Icon export */}
           <img src="/assets/icon/export.svg" alt="Export icon" className="w-5 h-5" />
           Export Report
         </button>
@@ -489,10 +439,8 @@ export default function TestCaseAccordion() {
 
       {/* Search & Filter Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
-        {/* Search Bar */}
         <div className="lg:col-span-5">
           <div className="relative">
-            {/* Icon search di dalam input */}
             <svg
               className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2"
               fill="none"
@@ -506,17 +454,12 @@ export default function TestCaseAccordion() {
                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
               />
             </svg>
-
-            {/* Input search untuk filter suite/testcase */}
             <input
               type="text"
               placeholder="Search suites..."
               value={searchTerm}
               onChange={(e) => {
-                // Update kata kunci search
                 setSearchTerm(e.target.value);
-
-                // Reset pagination ke halaman 1 agar hasil search langsung terlihat dari awal
                 setCurrentPage(1);
               }}
               className="w-full pl-12 pr-4 py-2 border border-gray-200 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
@@ -527,6 +470,7 @@ export default function TestCaseAccordion() {
         {/* Filter Buttons */}
         {user?.role === "qa" && (
           <div className="lg:col-span-7 flex gap-3">
+            
             {/* Filter ALL */}
             <button
               onClick={() => setActiveFilter('all')}
@@ -595,13 +539,11 @@ export default function TestCaseAccordion() {
         </div>
       )}
 
-
       {/* Accordion Suite List */}
       {paginatedSuites.map((suite) => {
         // Hitung jumlah passed & failed setelah filter aktif diterapkan
         const { passed, failed } = getFilteredCounts(suite);
 
-        // Jika filter bukan 'all' dan suite tidak punya testcase yang match, skip render suite
         if (activeFilter !== 'all' && passed + failed === 0) {
           return null;
         }
@@ -614,7 +556,6 @@ export default function TestCaseAccordion() {
               className="w-full p-5 flex justify-between items-center hover:bg-gray-50"
             >
               <div className="flex items-center gap-4">
-                {/* Chevron icon (rotate jika accordion expand) */}
                 <svg
                   className={`w-5 h-5 transition-transform ${
                     expandedId === suite.id ? 'rotate-90' : ''
@@ -649,9 +590,9 @@ export default function TestCaseAccordion() {
               </div>
             </button>
 
-            {/* Content Accordion */}
             {expandedId === suite.id && (
               <table className="w-full border-t">
+                
                 {/* Header tabel */}
                 <thead className="bg-gray-50">
                   <tr>
@@ -664,7 +605,6 @@ export default function TestCaseAccordion() {
                   </tr>
                 </thead>
 
-                {/* Body tabel: list testcase (sudah terfilter) */}
                 <tbody className="divide-y divide-gray-200">
                   {filterTestCases(suite.testCases).map((tc, idx) => {
                     // Ambil kebijakan rerun berdasarkan issue status & role
@@ -675,17 +615,14 @@ export default function TestCaseAccordion() {
 
                     return (
                       <tr key={idx} className="hover:bg-gray-50 transition-colors">
-                        {/* Code testcase */}
                         <td className="px-6 py-4 text-center">
                           <div className="font-medium">{tc.name}</div>
                         </td>
 
-                        {/* Nama test */}
                         <td className="px-6 py-4 text-center">
                           <div className="font-medium">{tc.testName}</div>
                         </td>
 
-                        {/* Status passed/failed dengan badge */}
                         <td className="px-6 py-4 text-center">
                           <span
                             className={`inline-block px-6 py-0.5 rounded-full text-sm font-medium ${getStatusBadgeClass(
@@ -705,32 +642,24 @@ export default function TestCaseAccordion() {
                           )}
                         </td>
 
-                        {/* Durasi eksekusi testcase */}
                         <td className="px-6 py-4 text-center font-medium text-sm text-gray-500">
                           {tc.duration}
                         </td>
 
-                        {/* Action: view detail + rerun */}
                         <td className="px-6 py-4">
                           <div className="flex justify-center gap-3">
-                            {/* Link menuju halaman detail testcase (kirim state testCaseId) */}
                             <Link to="/detail-suites" state={{ testCaseId: tc.id }}>
                               <img src="/assets/icon/view.svg" className="w-5 h-5" />
                             </Link>
 
-                            {/* Tombol rerun testcase sesuai policy */}
                             <button
                               onClick={() => {
-                                // Safety: jika disable, jangan lakukan apa-apa
                                 if (disableRerun) return;
-                                // Simpan id testcase yang akan direrun untuk kebutuhan alert/status update
                                 setLastRerunId(tc.id);
-                                // Trigger rerun dari hook useRerunTest
                                 rerun(tc);
                               }}
                               disabled={disableRerun}
                               className="hover:opacity-70 transition-opacity disabled:opacity-40"
-                              // Tooltip reason jika rerun disabled oleh policy
                               title={rerunPolicy.disabled ? rerunPolicy.reason : ""}
                             >
                               <img src="/assets/icon/rerun.svg" alt="Rerun" className="w-5 h-5" />
@@ -749,7 +678,6 @@ export default function TestCaseAccordion() {
 
       {/* Pagination Controls */}
       <div className="flex justify-between items-center mt-6">
-        {/* Info jumlah suite yang sedang ditampilkan */}
         <p className="text-sm text-gray-600">
           Menampilkan{' '}
           {filteredSuites.length === 0

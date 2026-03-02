@@ -31,7 +31,7 @@ export default function NotFound() {
             
             <button 
               onClick={() => window.location.href = '/'}
-              className=" bg-black text-white px-6 py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors mt-6"
+              className=" bg-black text-white px-6 py-2 rounded-lg font-medium hover:bg-gray-800 transition-colors mt-6"
             >
               Back to Home
             </button>

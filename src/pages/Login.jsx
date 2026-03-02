@@ -2,19 +2,19 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Swal from "sweetalert2";
+import API_BASE_URL from "../config/api";
 
 export default function Login() {
-  const [showPassword, setShowPassword] = useState(false); // toggle show password
+  const [showPassword, setShowPassword] = useState(false); 
   const [username, setUsername] = useState("");   
   const [password, setPassword] = useState(""); 
   const navigate = useNavigate();
-  const { refreshUser } = useAuth(); // refresh state user setelah login/logout
+  const { refreshUser } = useAuth(); 
 
-  // handle login submit
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // validasi FE ringan
+    // Required fields
     if (!username || !password) {
       return Swal.fire({
         icon: "warning",
@@ -31,26 +31,26 @@ export default function Login() {
     }
 
     try {
-      // post auth/login
-      const res = await fetch("http://localhost:3000/auth/login", {
+      const res = await fetch(`${API_BASE_URL}/auth/login`, {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" }, // application/json supaya backend bisa parse req.body
+        headers: { "Content-Type": "application/json" }, 
         body: JSON.stringify({ username, password }),
       });
 
       /* ===========================
-        FAILED LOGIN
+      FAILED LOGIN
       =========================== */
       if (!res.ok) {
-        // username/salah
+        // username salah
         if (res.status === 401) {
           return Swal.fire({
             icon: "error",
             title: "Login failed",
             html: `
               <p class="text-sm text-gray-500">
-                Invalid username or password.
+                Invalid username or password.<br>
+                If you don't have an account yet, please contact the <b>Administrator</b>.
               </p>
             `,
             timer: 3000,
@@ -83,7 +83,7 @@ export default function Login() {
 
       // redirect sesuai role
       if (me.role === "qa") {
-        navigate("/", { replace: true }); // dashboard
+        navigate("/", { replace: true }); 
       } else {
         navigate("/suites", { replace: true });
       }
@@ -106,12 +106,11 @@ export default function Login() {
     }
   };
 
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#f9f4f6]">
       <div className="bg-white rounded-3xl shadow-lg p-12 max-w-6xl w-full mx-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-          {/* LEFT SIDE - Illustration */}
+          {/* Bagian Kiri - Gambar */}
           <div className="flex justify-center items-center">
             <img 
               src="/assets/image/login.png" 
@@ -120,7 +119,7 @@ export default function Login() {
             />
           </div>
 
-          {/* RIGHT SIDE - Form */}
+          {/* Bagian Kanan - Konten */}
           <div className="space-y-6">
             {/* Logo */}
             <div className="text-center mb-8">
@@ -146,10 +145,9 @@ export default function Login() {
                   id="username"
                   placeholder="Input your username..."
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all"
-                  value={username}                            // controlled input
+                  value={username}                        
                   onChange={(e) => setUsername(e.target.value)}  
                 />
-
               </div>
 
               {/* Password Field */}
@@ -166,11 +164,9 @@ export default function Login() {
                     id="password"
                     placeholder="Input your password..."
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all pr-12"
-                    value={password}                            // controlled input
+                    value={password}                      
                     onChange={(e) => setPassword(e.target.value)}  
                   />
-
-                  {/* toggle show/hide password */}
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
@@ -210,13 +206,17 @@ export default function Login() {
                 </div>
               </div>
 
-              {/* submit login button */}
+              {/* Submit Login Button */}
               <button
                 type="submit"
                 className="w-full bg-black text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors mt-8"
               >
                 Login
               </button>
+              {/* helper text */}
+              <p className="text-center text-sm text-gray-500">
+                Don't have an account? Please contact the <b>Administrator</b>.
+              </p>
             </form>
           </div>
         </div>

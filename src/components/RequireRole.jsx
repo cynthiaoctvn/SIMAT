@@ -6,7 +6,7 @@ export default function RequireRole({ children, allowed }) {
 
   if (loading) return <div>Checking role...</div>;
 
-  // redirect login jika belum login
+  // redirect login 
   if (!user) return <Navigate to="/login" replace />;
 
   // jika role user tidak diizinkan maka redirect ke halaman fallback (/suites)

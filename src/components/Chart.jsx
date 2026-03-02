@@ -11,6 +11,7 @@ import {
   Title,
 } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
+import API_BASE_URL from '../config/api';
 
 // =========================
 // REGISTER CHART.JS MODULES
@@ -38,37 +39,24 @@ export default function ChartSection() {
   // helpers
   const normalizeStatus = (status) => {
     if (status === 'PASSED') return 'PASSED';
-    if (status === 'FAILED' || status === 'BROKEN') return 'FAILED';
+    if (status === 'FAILED' || status === 'BROKEN') return 'FAILED'; // broken juga dihitung (dimasukkin failed)
     return status;
   };
 
-  // mengelompokkan testcase berdasarkan rentang durasi
+  // GROUP TESTCASE BASED ON DURATION (PER SECOND)
   const formatDurationBucket = (ms) => {
-    // bucket durasi: misal per 10ms
     const sec = Math.floor(ms / 1000);
-    if (sec <= 1) return '1ms';
-    if (sec <= 2) return '2ms';
-    if (sec <= 3) return '3ms';
-    if (sec <= 4) return '4ms';
-    if (sec <= 5) return '5ms';
-    if (sec <= 6) return '6ms';
-    if (sec <= 7) return '7ms';
-    if (sec <= 8) return '8ms';
-    if (sec <= 9) return '9ms';
-    return '10ms+';
+    return sec >= 10 ? '10s+' : `${sec || 1}s`;
   };
 
   useEffect(() => {
     const fetchChartData = async () => {
       try {
-        // request ke backend untuk ambil grouped testcase
-        const res = await fetch('http://localhost:3000/api/grouped-testcases', { credentials: 'include' }); // include, kirim cookie token ke auth
+        const res = await fetch(`${API_BASE_URL}/api/grouped-testcases`, { credentials: 'include' }); // include, kirim cookie token ke auth
         const data = await res.json();
 
-        // hitung bar chart (jumlah test case per durasi)
         const durationBuckets = {};
 
-        // hitung donut chart (passed vs failed)
         let passedCount = 0;
         let failedCount = 0;
 
@@ -76,27 +64,35 @@ export default function ChartSection() {
         data.forEach(suite => {
           suite.testCases.forEach(tc => {
             const status = normalizeStatus(tc.status);
-            // hitung total passed/failed
 
+            // hitung total passed/failed
             if (status === 'PASSED') passedCount++;
             if (status === 'FAILED') failedCount++;
 
-            // masukkan testcase ke bucket durasi
             const bucket = formatDurationBucket(tc.durationMs);
-            durationBuckets[bucket] = (durationBuckets[bucket] || 0) + 1; // increment bucket count
+            durationBuckets[bucket] = (durationBuckets[bucket] || 0) + 1; 
           });
         });
 
-        // label & value bar chart dari object buckets
-        const barLabels = Object.keys(durationBuckets);
-        const barValues = Object.values(durationBuckets);
+        // sorting duration buckets
+        const sortDuration = Object.entries(durationBuckets).sort((a, b) => {
+          const getValue = (label) => {
+            if (label === '10s+') return 10;
+            return parseInt(label.replace('s', ''));
+          };
+
+          return getValue(a[0]) - getValue(b[0]); // ascending
+        });
+
+        const barLabels = sortDuration.map(([label]) => label);
+        const barValues = sortDuration.map(([, value]) => value);
 
         setChartData({
           barLabels,
           barValues,
           passed: passedCount,
           failed: failedCount,
-          total: passedCount + failedCount, // broken juga dihitung (dimasukkin failed)
+          total: passedCount + failedCount, 
         });
       } catch (err) {
         console.error(err);
@@ -112,7 +108,7 @@ export default function ChartSection() {
     datasets: [
       {
         label: 'Test Cases',
-        data: chartData.barValues, // durasi testcase per bucket 
+        data: chartData.barValues, 
         backgroundColor: '#4285F4',
         borderRadius: 6,
       },
@@ -166,7 +162,6 @@ export default function ChartSection() {
       legend: { display: false },
       title: { display: false },
       datalabels: {
-        // tampilkan persentase di tiap slice donut
         color: '#fff',
         font: { weight: 'bold', size: 12 },
         formatter: (value, ctx) => {

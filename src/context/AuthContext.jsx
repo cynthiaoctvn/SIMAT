@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import API_BASE_URL from '../config/api';
 
 const AuthContext = createContext(null);
 
@@ -8,7 +9,7 @@ export const AuthProvider = ({ children }) => {
 
   const fetchMe = async () => {
     try {
-      const res = await fetch("http://localhost:3000/auth/me", {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
         credentials: "include",
       });
 
@@ -28,7 +29,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    const res = await fetch("http://localhost:3000/auth/logout", {
+    const res = await fetch(`${API_BASE_URL}/auth/logout`, {
       method: "POST",
       credentials: "include",
     });
@@ -38,7 +39,7 @@ export const AuthProvider = ({ children }) => {
       throw new Error(`Logout failed: ${res.status} ${text}`);
     }
 
-    setUser(null); // ✅ wajib
+    setUser(null); 
     return true;
   };
 

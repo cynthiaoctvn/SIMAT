@@ -5,59 +5,43 @@ import Swal from "sweetalert2";
 import CreateDefectModal from '../components/createDefectModal';
 import { useRerunTest } from '../context/useRerunTest';
 import RerunLoadingModal from '../components/RerunLoadingModal';
+import API_BASE_URL from '../config/api';
 
 export default function DetailSuites() {
-  // FETCH USER LOGIN Mengambil data user login untuk kontrol role-based action
   const [user, setUser] = useState(null);
 
-  // Fetch data user dari endpoint /auth/me (menggunakan cookie via credentials)
   const fetchUser = async () => {
     try {
-      const res = await fetch("http://localhost:3000/auth/me", {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
         credentials: "include",
       });
 
-      // Kalau response tidak OK, stop (tidak update state user)
       if (!res.ok) return;
 
-      // Simpan data user ke state
       const data = await res.json();
       setUser(data);
     } catch (err) {
-      // Logging jika gagal fetch user
       console.error("FETCH USER ERROR:", err);
     }
   };
 
-  // Fetch user sekali ketika komponen pertama kali mount
   useEffect(() => {
     fetchUser();
   }, []);
 
-  //  RE RUN STATE State dan handler rerun testcase (progress & nama testcase)
   const { rerun, isRerunning, progress, rerunTestName } = useRerunTest();
-
-  // Menyimpan status rerun sebelumnya untuk mendeteksi transisi running -> selesai
   const [wasRerunning, setWasRerunning] = useState(false);
-
-  // Ambil state dari react-router (data yang dikirim dari halaman sebelumnya)
   const { state } = useLocation();
-
-  // id testcase yang dipilih dari halaman list suites
   const testCaseId = state?.testCaseId;
-
-  // FETCH TEST CASE DETAILS Mengambil detail testcase berdasarkan id (diambil dari grouped-testcases)
   const [testCase, setTestCase] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Normalisasi status agar konsisten (BROKEN dianggap FAILED)
   const normalizeStatus = (status) => {
     if (status === 'PASSED') return 'PASSED';
     if (status === 'FAILED' || status === 'BROKEN') return 'FAILED';
     return status;
   };
 
-  // Convert durasi ms -> "Xm Ys"
   const formatDuration = (ms) => {
     if (!ms) return '-';
     const sec = Math.floor(ms / 1000);
@@ -65,23 +49,19 @@ export default function DetailSuites() {
     return `${min}m ${sec % 60}s`;
   };
 
-  // Fetch testcase detail berdasarkan testCaseId
   const fetchTestCase = async () => {
     try {
-      setLoading(true); // mulai loading
+      setLoading(true); 
 
-      // Ambil semua suite + testcase, lalu cari testcase yang sesuai id
       const res = await fetch(
-        "http://localhost:3000/api/grouped-testcases",
+        `${API_BASE_URL}/api/grouped-testcases`,
         { credentials: "include" }
       );
       const data = await res.json();
-      // cari test case dari semua suite
 
       for (const suite of data) {
         const found = suite.testCases.find(tc => tc.id === testCaseId);
         if (found) {
-          // Mapping field dari response ke struktur yang dipakai halaman detail
           const next = {
             id: found.id,
             name: found.suiteName,
@@ -93,17 +73,12 @@ export default function DetailSuites() {
             status: normalizeStatus(found.status),
             duration: formatDuration(found.durationMs),
           };
-
-          // Simpan detail testcase ke state
           setTestCase(next);
           return next;
         }
       }
-
-      // Jika testcase tidak ditemukan
       setTestCase(null);
     } catch (err) {
-      // Logging error fetch testcase
       console.error(err);
       setTestCase(null);
     } finally {
@@ -111,7 +86,6 @@ export default function DetailSuites() {
     }
   };
 
-  // Saat testCaseId berubah / pertama kali ada, fetch detail testcase
   useEffect(() => {
     if (testCaseId) {
       fetchTestCase();
@@ -119,20 +93,15 @@ export default function DetailSuites() {
   }, [testCaseId]);
 
 
-  // Class badge status PASSED/FAILED untuk UI
   const getStatusBadgeClass = (status) => {
     if (status === 'PASSED') return 'bg-green-100 text-green-700 min-w-[80px]';
     if (status === 'FAILED') return 'bg-red-100 text-red-700 min-w-[100px]';
     return '';
   };
 
-  // DEFECT STATE Mengambil defect aktif untuk testcase ini (untuk kontrol action QA/DEV)
   const [defectDetails, setDefectDetails] = useState(null);
-  // console.log("defectDetails full:", defectDetails);
 
-  // Fetch defect aktif berdasarkan testCase.id (testSpecId)
   const fetchActiveDefect = async () => {
-    // Jika testcase belum siap, kosongkan defect
     if (!testCase) {
       setDefectDetails(null);
       return;
@@ -140,45 +109,36 @@ export default function DetailSuites() {
 
     try {
       const res = await fetch(
-        `http://localhost:3000/api/defects/active?testSpecId=${testCase.id}`,
+        `${API_BASE_URL}/api/defects/active?testSpecId=${testCase.id}`,
         {
           credentials: "include",
         }
       );
-
-      // Jika tidak OK, anggap tidak ada defect aktif
       if (!res.ok) {
         setDefectDetails(null);
         return;
       }
-
-      // Ambil defect data dari response
       const json = await res.json();
       const defect = json?.data || null;
 
-      // Jika defect disembunyikan (hidden), treat sebagai tidak ada defect
       if (defect && (defect.is_hidden === true || String(defect.is_hidden) === "1")) {
         setDefectDetails(null);
         return;
       }
 
-      // Simpan defect detail ke state
       setDefectDetails(defect);
       return defect;
     } catch (e) {
-      // Logging error fetch defect
       console.error("FETCH ACTIVE DEFECT ERROR:", e);
       setDefectDetails(null);
       return null;
     }
   };
 
-  // Fetch defect aktif setiap kali testcase berubah (misal pindah testcase)
   useEffect(() => {
     fetchActiveDefect();
   }, [testCase]);
 
-  // Penting: refetch defect setelah modal ditutup (supaya data sync setelah create/update)
   const [isModalOpen, setIsModalOpen] = useState(false);
   useEffect(() => {
     if (!isModalOpen) fetchActiveDefect();
@@ -204,12 +164,10 @@ export default function DetailSuites() {
     }
   };
 
-  // Disable create defect jika sudah ada defect aktif (To Do/In Progress/Done)
   const disableCreateDefect =
     defectDetails &&
     (defectDetails.status === "To Do" || defectDetails.status === "In Progress" || defectDetails.status === "Done");
 
-  // EARLY RETURN Jika halaman detail dibuka tanpa testCaseId dari routing state
   if (!testCaseId) {
     return (
       <div className="flex-grow ml-[260px] p-8 min-h-screen overflow-y-auto">
@@ -220,10 +178,7 @@ export default function DetailSuites() {
     );
   }
 
-
-  // RERUN POLICY aturan rerun berdasarkan status defect + role user
   const getRerunPolicy = (() => {
-    // Default: boleh rerun kalau tidak ada defect aktif
     if (!defectDetails) {
       return {
         disabled: false,
@@ -233,7 +188,7 @@ export default function DetailSuites() {
 
     const status = defectDetails.status;
 
-    // Saat issue  masih dikerjakan DEV: QA dilarang rerun, DEV boleh rerun
+    // Saat issue masih dikerjakan dev, QA tidak bisa rerun dan dev bisa
     if (["To Do", "In Progress"].includes(status)) {
       if (user?.role === "qa") {
         return {
@@ -244,7 +199,7 @@ export default function DetailSuites() {
       return { disabled: false, reason: "" };
     }
 
-    // Saat issue  Done (fase verifikasi): DEV dilarang rerun, QA boleh rerun
+    // Saat issue selesai, QA bisa rerun dan dev tidak bisa
     if (status === "Done") {
       if (user?.role === "dev") {
         return {
@@ -255,13 +210,11 @@ export default function DetailSuites() {
       return { disabled: false, reason: "" };
     }
 
-    // Default fallback
     return { disabled: false, reason: "" };
   })();
 
   const disableRerun = isRerunning || getRerunPolicy.disabled;
 
-  // RERUN VALIDATION membandingkan waktu lastRunAt testcase vs updated_at defect Done
   const isRerunAfterDone = (lastRunAt, doneUpdatedAt) => {
     if (!lastRunAt) return false;
     if (!doneUpdatedAt) return false;
@@ -272,19 +225,15 @@ export default function DetailSuites() {
     return lastRun > doneAt;
   };
 
-  // rerunValid = rerun terakhir terjadi setelah issue  Done terakhir diupdate
   const rerunValid = isRerunAfterDone(testCase?.lastRunAt, defectDetails?.updated_at);
 
-  // Complete Action untuk QA muncul jika hasil rerun valid dan PASSED
   const showCompleteAction =
     user?.role === "qa" &&
     defectDetails?.status === "Done" &&
     rerunValid &&
     testCase?.status === "PASSED";
 
-  // Handle complete issue  (menghapus issue  dari kanban board)
   const handleCompleteTask = async () => {
-    // Konfirmasi sebelum complete
     const result = await Swal.fire({
       title: "Complete this issue?",
       html: `
@@ -301,19 +250,16 @@ export default function DetailSuites() {
       reverseButtons: false,
     });
 
-    // Jika user cancel, stop
     if (!result.isConfirmed) return;
 
-    // Hit API untuk complete issue 
     const res = await fetch(
-      `http://localhost:3000/api/issues/${defectDetails.id}/complete`,
+      `${API_BASE_URL}/api/issues/${defectDetails.id}/complete`,
       {
         method: "PATCH",
         credentials: "include",
       }
     );
 
-    // Jika gagal, tampilkan error swal
     if (!res.ok) {
       const err = await res.json();
       return Swal.fire({
@@ -330,7 +276,6 @@ export default function DetailSuites() {
       });
     }
 
-    // Jika sukses, tampilkan success swal
     Swal.fire({
       icon: "success",
       title: "Issue completed",
@@ -344,25 +289,17 @@ export default function DetailSuites() {
       timerProgressBar: true,
     });
 
-    // Reset defectDetails agar UI hide, lalu sync ulang ke server
     setDefectDetails(null);
     await fetchActiveDefect();
   };
 
-  // SweetAlert Rerun Result Notification berdasarkan status  terbaru
   useEffect(() => {
-    // Trigger saat sebelumnya rerunning dan sekarang sudah selesai
     if (wasRerunning && !isRerunning) {
       (async () => {
-        // 1) ambil status testcase terbaru
         const latest = await fetchTestCase();
-
-        // 2) ambil defect/issue  terbaru
         const latestDefect = await fetchActiveDefect();
+        const status = latest?.status || null; 
 
-        const status = latest?.status || null; // "PASSED" / "FAILED" / null
-
-        // CASE PASSED
         if (status === "PASSED") {
           Swal.fire({
             icon: "success",
@@ -377,7 +314,6 @@ export default function DetailSuites() {
           return;
         }
 
-        // CASE FAILED
         if (status === "FAILED") {
           const taskDone = latestDefect?.status === "Done";
           const rerunValidNow = isRerunAfterDone(
@@ -385,7 +321,7 @@ export default function DetailSuites() {
             latestDefect?.updated_at
           );
 
-          // Failed AFTER Done (dan rerun memang setelah Done)
+          // Failed setelah task status done
           if (taskDone && rerunValidNow) {
             Swal.fire({
               icon: "error",
@@ -400,7 +336,7 @@ export default function DetailSuites() {
             return;
           }
 
-          // Failed BEFORE Done (pesan default)
+          // Failed sebelum task status done
           Swal.fire({
             icon: "error",
             title: "Test case failed",
@@ -415,23 +351,19 @@ export default function DetailSuites() {
       })();
     }
 
-    // Update tracker status rerun sebelumnya
     setWasRerunning(isRerunning);
   }, [isRerunning, wasRerunning, rerunTestName]);
 
-  // Decision Action untuk QA memilih reopen atau create defect baru
+  
   const showDecisionAction =
     user?.role === "qa" &&
     defectDetails?.status === "Done" &&
     rerunValid &&
     testCase?.status === "FAILED";
 
-  //  Reopen issue mengubah status issue ke To Do
   const reopenTask = async () => {
     console.log("Reopen API hit:", defectDetails.id);
-
     const taskId = defectDetails?.id;
-
     console.log("REOPEN: taskId =", taskId);
 
     // Validasi taskId
@@ -473,7 +405,7 @@ export default function DetailSuites() {
     console.log("CALLING API: /api/issues/" + taskId + "/reopen");
 
     // Hit API reopen
-    const res = await fetch(`http://localhost:3000/api/issues/${taskId}/reopen`, {
+    const res = await fetch(`${API_BASE_URL}/api/issues/${taskId}/reopen`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -484,7 +416,7 @@ export default function DetailSuites() {
     const body = await res.json().catch(() => ({}));
     console.log("REOPEN response body:", body);
 
-    // Jika gagal, tampilkan error swal
+    // FAILED REOPEN ISSUE
     if (!res.ok) {
       return Swal.fire({
         icon: "error",
@@ -500,7 +432,7 @@ export default function DetailSuites() {
       });
     }
 
-    // Jika sukses, tampilkan success swal dan refresh defect
+    // SUCCESS REOPEN ISSUE
     Swal.fire({
       icon: "success",
       title: "Issue reopened",
@@ -513,10 +445,10 @@ export default function DetailSuites() {
       timer: 3000,
     });
 
-    await fetchActiveDefect(); // refresh data defect
+    await fetchActiveDefect(); 
   };
 
-   // QA memilih: apakah issue sama (reopen) atau issue baru (create defect baru)
+   // HANDLE DECISION
   const handleDecisionQA = async () => {
     const result = await Swal.fire({
       title: "Is this the same issue?",
@@ -564,7 +496,6 @@ export default function DetailSuites() {
       reverseButtons: false,
     });
 
-    // Jika dismiss (klik X / klik luar), stop
     if (result.isDismissed) return;
 
     // YES -> reopen issue 
@@ -582,38 +513,27 @@ export default function DetailSuites() {
   /* ======================================================
    * UI HELPERS (layout)
    * ====================================================== */
-  // Flag untuk menampilkan section action (complete / decision)
   const showActionsSection = showCompleteAction || showDecisionAction;
 
-  // Format datetime untuk tampilan (fallback "-")
   const formatDateTime = (v) => {
     if (!v) return "-";
     const d = new Date(v);
     if (Number.isNaN(d.getTime())) return "-";
     return d.toLocaleString("id-ID");
   };
-
-  // Flag untuk menampilkan info bahwa issue  pernah di-reopen
   const showReopen = !!defectDetails?.reopenedAt;
 
-  // Menentukan jumlah kolom grid untuk section action
   const colsClass = showActionsSection ? "md:grid-cols-6" : "md:grid-cols-5";
   const gapClass = showActionsSection ? "gap-8" : "gap-6";
 
-
-  // ====================== RENDERING UI ==========================
   return (
-    // Container utama halaman detail (offset sidebar + padding + scroll)
     <div className="flex-grow ml-[260px] p-8 min-h-screen overflow-y-auto">
       {loading ? (
-        // ====================== LOADING STATE ======================
         <div className="flex items-center justify-center h-96">
           <p className="text-gray-500 text-lg">Loading test case...</p>
         </div>
       ) : testCase ? (
-        // ====================== MAIN CONTENT (TESTCASE FOUND) ======================
         <>
-          {/* Back Navigation: kembali ke halaman suites */}
           <Link
             to="/suites"
             className="inline-flex items-center gap-2 text-gray-700 hover:text-gray-900 mb-6"
@@ -621,11 +541,7 @@ export default function DetailSuites() {
             <i className="fa-solid fa-arrow-left"></i>
             <span>Back to Suites</span>
           </Link>
-
-          {/* Page Title */}
           <h2 className="text-3xl font-semibold mb-6">Detail Suites</h2>
-
-          {/* Main Card: wrapper utama detail testcase */}
           <div className="bg-white rounded-2xl shadow-sm p-6">
             {/* Test Case Header */}
             <div className="flex justify-between items-start mb-6 pb-6 border-b border-gray-200">
@@ -633,7 +549,6 @@ export default function DetailSuites() {
                 {/* Judul testcase */}
                 <h5 className="text-xl font-semibold mb-3">{testCase.testName}</h5>
 
-                {/* Meta info testcase (status, duration, code, last run) */}
                 <div className="flex items-center gap-4">
                   {/* Badge status PASSED/FAILED */}
                   <span
@@ -673,17 +588,13 @@ export default function DetailSuites() {
               </div>
               {/* ACTIONS BUTTON */}
               <div className="flex gap-3">
-                {/* Button rerun testcase */}
                 <button
                   onClick={() => {
-                    // Safety: jika sedang rerun atau policy disable, jangan jalan
                     if (disableRerun) return;
-
-                    // Trigger rerun dari hook
                     rerun(testCase);
                   }}
                   disabled={disableRerun}
-                  title={getRerunPolicy.reason} // tooltip
+                  title={getRerunPolicy.reason} 
                   className={`px-8 py-2 rounded-lg flex items-center gap-2 transition-all
                       ${
                         disableRerun
@@ -699,11 +610,9 @@ export default function DetailSuites() {
                   />
                   Rerun Test
                 </button>
-
                 {/* Create defect hanya untuk QA dan hanya jika testcase tidak PASSED */}
                 {testCase.status !== "PASSED" && user?.role === "qa" && (
                   <>
-                    {/* Button create defect */}
                     <button
                       onClick={() => setIsModalOpen(true)}
                       disabled={disableCreateDefect}
@@ -714,7 +623,6 @@ export default function DetailSuites() {
                             : "bg-black text-white hover:bg-gray-800 hover:shadow-md hover:-translate-y-0.5"
                         }
                       `}
-                      // Tooltip jika create defect disabled karena sudah ada defect aktif
                       title={disableCreateDefect ? "Create Defect is disabled due to an active defect." : ""}
                     >
                       <img
@@ -728,8 +636,6 @@ export default function DetailSuites() {
                       />
                       Create Defect
                     </button>
-
-                    {/* Modal create defect (dibuka via isModalOpen) */}
                     <CreateDefectModal
                       transition
                       className="fixed inset-0 bg-gray-900/50 transition-opacity data-closed:opacity-0 data-enter:duration-300 data-enter:ease-out data-leave:duration-200 data-leave:ease-in"
@@ -748,7 +654,6 @@ export default function DetailSuites() {
               <div className="mb-6 pb-6 border-b border-gray-200">
                 <h5 className="text-lg font-semibold mb-4">Details</h5>
 
-                {/* Grid detail defect (jumlah kolom dinamis via colsClass & gapClass) */}
                 <div className={`grid grid-cols-1 ${colsClass} ${gapClass}`}>
                   {/* Assignee */}
                   <div>
@@ -760,7 +665,6 @@ export default function DetailSuites() {
                       </span>
                     </div>
                   </div>
-
                   {/* Priority */}
                   <div>
                     <p className="text-sm font-medium text-gray-500 mb-2">Priority</p>
@@ -772,8 +676,7 @@ export default function DetailSuites() {
                       {defectDetails.priority}
                     </span>
                   </div>
-
-                  {/* issue  Status */}
+                  {/* issue Status */}
                   <div>
                     <p className="text-sm font-medium text-gray-500 mb-2">Issue Status</p>
                     <span
@@ -784,7 +687,6 @@ export default function DetailSuites() {
                       {defectDetails.status}
                     </span>
                   </div>
-
                   {/* Created At */}
                   <div>
                     <p className="text-sm font-medium text-gray-500 mb-3.5">Created At</p>
@@ -792,7 +694,6 @@ export default function DetailSuites() {
                       {new Date(defectDetails.created_at).toLocaleString("id-ID")}
                     </span>
                   </div>
-
                   {/* Updated At */}
                   <div>
                     <p className="text-sm font-medium text-gray-500 mb-3.5">
@@ -802,14 +703,13 @@ export default function DetailSuites() {
                       {new Date(defectDetails.updated_at).toLocaleString("id-ID")}
                     </span>
                   </div>
-
                   {/* Actions */}
                   {showActionsSection && (
                     <div>
                       <p className="text-sm font-medium text-gray-500 mb-3.5">Actions</p>
 
                       <div className="flex items-center gap-2">
-                        {/* Complete issue  (QA + Done + rerun valid + PASSED) */}
+                        {/* Complete action if (QA + Done + rerun valid + PASSED) */}
                         {showCompleteAction && (
                           <button
                             onClick={handleCompleteTask}
@@ -821,7 +721,7 @@ export default function DetailSuites() {
                           </button>
                         )}
 
-                        {/* QA Decision */}
+                        {/* QA Decision if (QA + Done + rerun valid + FALSE) */}
                         {showDecisionAction && (
                           <button
                             onClick={handleDecisionQA}
@@ -837,18 +737,14 @@ export default function DetailSuites() {
                   )}
                 </div>
 
-                {/* Menampilkan Reopen */}
                 {showReopen && (
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mt-6">
-                    {/* Reopened At */}
                     <div>
                       <p className="text-sm font-medium text-gray-500 mb-3.5">Reopened At</p>
                       <span className="text-sm text-gray-900 font-medium">
                         {formatDateTime(defectDetails.reopenedAt)}
                       </span>
                     </div>
-
-                    {/* Reopened By */}
                     <div>
                       <p className="text-sm font-medium text-gray-500 mb-3.5">Reopened By</p>
                       <div className="flex items-center gap-2">
@@ -858,8 +754,6 @@ export default function DetailSuites() {
                         </span>
                       </div>
                     </div>
-
-                    {/* Spacer kosong biar layout tetap rapi di grid */}
                     <div className="hidden md:block" />
                     <div className="hidden md:block" />
                     <div className="hidden md:block" />
@@ -880,9 +774,8 @@ export default function DetailSuites() {
                 </p>
               </div>
             ) : (
-              // ====================== FAILED/NOT PASSED STATE ======================
+              // ====================== FAILED STATE ======================
               <>
-                {/* Error Details Section: tampil jika ada errorMessage */}
                 {testCase.errorMessage && (
                   <div className="bg-[#ff3e3e16] -mx-6 px-6 py-6 mb-6">
                     <h5 className="text-lg font-semibold text-red-700 mb-4">Error Details</h5>
@@ -893,14 +786,12 @@ export default function DetailSuites() {
                     </div>
                   </div>
                 )}
-
-                {/* Execution Screenshot Section: bukti screenshot kegagalan */}
                 {testCase.screenshotUrl && (
                   <div className="mt-6">
                     <h5 className="text-lg font-semibold mb-4">Failure Evidence</h5>
                     <div className="bg-gray-100 rounded-lg p-6 relative">
                       <img
-                        src={`http://localhost:3000/screenshots/${testCase.screenshotUrl}`}
+                        src={`${API_BASE_URL}/screenshots/${testCase.screenshotUrl}`}
                         alt="Screenshot"
                         className="rounded-lg border max-w-full"
                       />
@@ -918,7 +809,6 @@ export default function DetailSuites() {
         </div>
       )}
 
-      {/* Modal Rerun -> progress re run */}
       <RerunLoadingModal
         open={isRerunning}
         progress={progress}

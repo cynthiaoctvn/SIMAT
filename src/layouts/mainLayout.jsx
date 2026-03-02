@@ -5,10 +5,8 @@ import { Outlet } from "react-router-dom";
 export default function MainLayout() {
   return (
     <div className="flex min-h-screen bg-[#f9fafb]">
-      {/* Sidebar kiri */}
       <Sidebar />
 
-      {/* Area kanan (Navbar + Page Content) */}
       <div className="flex flex-col flex-1">
         <BarProfile />
 

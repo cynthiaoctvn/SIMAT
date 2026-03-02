@@ -6,9 +6,8 @@ export default function RequireAuth() {
 
   // tampilkan loading jika masih cek auth
   if (loading) return <div>Checking session...</div>;
-  
-  // redirect ke login jika belum login
+  // redirect login 
   if (!user) return <Navigate to="/login" replace />;
-
+  
   return <Outlet />;
 }

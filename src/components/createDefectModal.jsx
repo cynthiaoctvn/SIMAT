@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Swal from "sweetalert2";
+import API_BASE_URL from '../config/api';
 
 export default function CreateDefectModal({ isOpen, onClose, testCaseName, testSpecId }) {
-  // save input form di state
   const [formData, setFormData] = useState({
     defectTitle: '',
     assignedTo: '',
@@ -10,38 +10,26 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
     additionalNotes: ''
   });
 
-  // save error + submit error di state
   const [errors, setErrors] = useState({});
   
-  // State untuk track dropdown mana yang open
   const [openDropdown, setOpenDropdown] = useState(null);
   
-  // Refs untuk detect click di luar dropdown
   const assigneeRef = useRef(null);
   const priorityRef = useRef(null);
 
-  // list developer
   const [developers, setDevelopers] = useState([]);
 
-  // prioritas
   const priorities = [
     { value: 'high', label: 'High' },
     { value: 'medium', label: 'Medium' },
     { value: 'low', label: 'Low' }
   ];
 
-  // Ambil data role developer
   useEffect(() => {
     const fetchDevelopers = async () => {
       try {
-        // request backend
-        const res = await fetch(
-          "http://localhost:3000/api/developers",
-          {
-            credentials: "include"
-          }
+        const res = await fetch(`${API_BASE_URL}/api/developers`, { credentials: "include" }
         );
-        // parse json
         const data = await res.json();
         setDevelopers(Array.isArray(data) ? data : (data?.data ?? []));
       } catch (err) {
@@ -52,7 +40,6 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
     fetchDevelopers();
   }, []);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (assigneeRef.current && !assigneeRef.current.contains(event.target)) {
@@ -67,27 +54,22 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [openDropdown]);
 
-  // label assignee untuk button dropdown
   const getAssigneeLabel = () => {
-    // find developer yang sama idnya dgn formdata.assignedto
     const dev = developers.find(d => String(d.id) === String(formData.assignedTo));
     return dev ? dev.username : 'Select a developer';
   };
   
-  // label priority untuk button dropdown
   const getPriorityLabel = () => {
     const priority = priorities.find(p => p.value === formData.priority);
     return priority ? priority.label : 'Select priority';
   };
 
-  // handle dropdown selection
   const handleDropdownSelect = (field, value) => {
     setFormData(prev => ({
       ...prev,
       [field]: value
     }));
     
-    // clear error for this field (kalau sebelumnya error)
     if (errors[field]) {
       setErrors(prev => ({
         ...prev,
@@ -95,19 +77,15 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
       }));
     }
     
-    // Close dropdown
     setOpenDropdown(null);
   };
 
-  // handle input
   const handleChange = (e) => {
     const { name, value } = e.target;
-    // update from state
     setFormData(prev => ({
       ...prev,
       [name]: value
     }));
-    // clear error ketika user mengetik 
     if (errors[name]) {
       setErrors(prev => ({
         ...prev,
@@ -116,11 +94,9 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
     }
   };
 
-  // validate formnya sebelum submit
   const validateForm = () => {
     const newErrors = {};
 
-    // SEMUANYA REQUIRED (WAJIB ISI)
     if (!formData.defectTitle.trim()) {
       newErrors.defectTitle = 'Defect title is required';
     }
@@ -137,17 +113,13 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
       newErrors.additionalNotes = 'Additional notes are required';
     }
 
-    // simpan error ke state
     setErrors(newErrors);
-    // return true if passed
     return Object.keys(newErrors).length === 0;
   };
 
-  // handle submit
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Pastikan testSpecId ada (kalau kosong, backend pasti gagal)
     if (!testSpecId) {
       setErrors((prev) => ({
         ...prev,
@@ -156,16 +128,10 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
       return;
     }
 
-    // validasi form
     if (!validateForm()) return;
-
-    // get developer name untuk SWAL SUKSES
-    const devUsername =
+      const devUsername =
         developers.find((dev) => String(dev.id) === String(formData.assignedTo))?.username || "";
-
     try {
-
-      // payload ke backend 
       const payload = {
         testSpecId: Number(testSpecId),
         title: formData.defectTitle,
@@ -175,8 +141,7 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
           formData.additionalNotes?.trim() || "",
       };
 
-      // call API backend CREATE DEFECT
-      const res = await fetch("http://localhost:3000/api/defects", {
+      const res = await fetch(`${API_BASE_URL}/api/defects`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -188,7 +153,7 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
 
       handleClose();
 
-      // swal success/berhasil
+      // create defect success
       await Swal.fire({
           title: "Create defect successful",
           icon: "success",
@@ -207,7 +172,7 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
       console.error(err);
       setErrors((prev) => ({ ...prev, submit: err.message }));
       
-      // swal error
+      // create defect failed
       await Swal.fire({
         title: "Create defect failed",
         icon: "error",
@@ -231,14 +196,11 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
       additionalNotes: ''
     });
     setErrors({});
-    setOpenDropdown(null); // Close any open dropdown
+    setOpenDropdown(null); 
     onClose();
   };
-
-  // kalau modal tidak open -> render null
   if (!isOpen) return null;
 
-  // UI
   return (
     <>
       {/* Backdrop */}
@@ -250,13 +212,11 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
         <div 
           className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
         >
-          {/* Hide scrollbar for Chrome, Safari, Opera */}
           <style>{`
             .bg-white::-webkit-scrollbar {
               display: none;
             }
           `}</style>
-
           {/* Header */}
           <div className="flex justify-between items-start p-6 border-b border-gray-200">
             <div>
@@ -268,7 +228,7 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
             <button
               onClick={handleClose}
               className="text-gray-400 hover:text-gray-600 transition-colors">
-              {/* Close Icon - SVG */}
+              {/* Close Icon */}
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -277,8 +237,6 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="p-6">
-            
-            {/* SUBMIT ERROR */}
             {errors.submit && (
               <p className="text-red-500 text-xs mb-3">
                 {errors.submit}
@@ -305,13 +263,12 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
               )}
             </div>
 
-            {/* Assign to Developer - DROPDOWN */}
+            {/* Assign to Developer */}
             <div className="mb-4">
               <label className="block text-base font-medium text-gray-700 mb-2">
                 Assign to Developer <span className="text-red-500">*</span>
               </label>
               <div ref={assigneeRef} className="relative">
-                {/* Dropdown Button */}
                 <button
                   type="button"
                   onClick={() => setOpenDropdown(openDropdown === 'assignee' ? null : 'assignee')}
@@ -320,7 +277,6 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
                   } ${!formData.assignedTo ? 'text-gray-400' : 'text-gray-900'}`}
                 >
                   <span>{getAssigneeLabel()}</span>
-                  {/* Chevron Icon */}
                   <svg 
                     className={`w-4 h-4 text-gray-400 transition-transform ${openDropdown === 'assignee' ? 'rotate-180' : ''}`}
                     fill="none" 
@@ -360,7 +316,6 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
                 Priority <span className="text-red-500">*</span>
               </label>
               <div ref={priorityRef} className="relative">
-                {/* Dropdown Button */}
                 <button
                   type="button"
                   onClick={() => setOpenDropdown(openDropdown === 'priority' ? null : 'priority')}
@@ -369,7 +324,6 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
                   } ${!formData.priority ? 'text-gray-400' : 'text-gray-900'}`}
                 >
                   <span>{getPriorityLabel()}</span>
-                  {/* Chevron Icon */}
                   <svg 
                     className={`w-4 h-4 text-gray-400 transition-transform ${openDropdown === 'priority' ? 'rotate-180' : ''}`}
                     fill="none" 
@@ -428,7 +382,6 @@ export default function CreateDefectModal({ isOpen, onClose, testCaseName, testS
 
             {/* Info Banner */}
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 flex items-start gap-3">
-              {/* Info Icon - SVG */}
               <svg 
                 className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5"
                 fill="currentColor" 
