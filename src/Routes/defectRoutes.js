@@ -1,6 +1,15 @@
 const express = require("express");
 const router = express.Router();
-const { createDefectController, getActiveDefectController } = require("../Controllers/defectController");
+
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient();
+
+const defectService = require("../Services/defectServices");
+const defectController = require("../Controllers/defectController");
+
+const defectServiceInstance = new defectService(prisma);
+const defectControllerInstance = new defectController(defectServiceInstance);
+
 const authMiddleware = require("../Middleware/auth");
 const requireQA = require("../Middleware/requireQA");
 
@@ -9,14 +18,14 @@ router.post(
     "/defects", 
     authMiddleware, // cek token & set req.user
     requireQA, // cek role user dari req.user (harus QA)
-    createDefectController // controller create defect
+    defectControllerInstance.createIssueController // controller create defect
 );
 
 // get semua defect yang aktif
 router.get(
     "/defects/active", 
     authMiddleware, 
-    getActiveDefectController
+    defectControllerInstance.getActiveIssueController
 );
 
 module.exports = router;

@@ -1,52 +1,61 @@
-const { getTasks, updateTaskStatus } = require("../Services/taskManagementServices");
+class TaskManagementController {
+  constructor(TaskManagementService) {
+    this.TaskManagementService = TaskManagementService;
 
-// get issue controller
-async function getTasksController (req, res) {
-  try {
-    const tasks = await getTasks({
-      user: req.user, // ambil data user yang sedang login
-      query: req.query, // query parameter (filter, pagination, dll)
-    });
-    // respon json: kirim data task ke fe
-    res.json(tasks);
-  } catch (err) {
-    console.error(err);
-    // jika error saat mengambil data task
-    res.status(500).json({ 
-      message: "Failed to retrieve task data" 
-    });
+    // bind method supaya "this" tidak hilang saat dipakai di route
+    this.getTasksController = this.getTasksController.bind(this);
+    this.updateTaskStatusController = this.updateTaskStatusController.bind(this);
   }
-};
 
-// update issue controller
-async function updateTaskStatusController (req, res) {
-  try {
-    // validasi role user (harus developer)
-    if (req.user.role !== "dev") {
-      return res
-        .status(403)
-        .json({ 
-          message: "Only developers are allowed to update issue status" 
-        });
+  // get issue controller
+  async  getTasksController (req, res) {
+    try {
+      const tasks = await this.TaskManagementService.getTasks({
+        user: req.user, // ambil data user yang sedang login
+        query: req.query, // query parameter (filter, pagination, dll)
+      });
+      // respon json: kirim data task ke fe
+      res.json(tasks);
+    } catch (err) {
+      console.error(err);
+      // jika error saat mengambil data task
+      res.status(500).json({ 
+        message: "Failed to retrieve task data" 
+      });
     }
+  };
 
-    await updateTaskStatus({
-      taskId: Number(req.params.id), // parameter ID issue yang mau diupdate
-      userId: req.user.id, // ID user yang melakukan update
-      newStatus: req.body.status, // status baru dari request body
-    });
+  // update issue controller
+  async updateTaskStatusController (req, res) {
+    try {
+      // validasi role user (harus developer)
+      if (req.user.role !== "dev") {
+        return res
+          .status(403)
+          .json({ 
+            message: "Only developers are allowed to update issue status" 
+          });
+      }
 
-    // jika berhasil
-    res.json({ 
-      message: "issue status successfully updated" 
-    });
-  } catch (err) {
-    console.error("PATCH STATUS ERROR:", err);
+      await this.TaskManagementService.updateTaskStatus({
+        taskId: Number(req.params.id), // parameter ID issue yang mau diupdate
+        userId: req.user.id, // ID user yang melakukan update
+        newStatus: req.body.status, // status baru dari request body
+      });
 
-    // default 500 (jika sistem tidak ada custom code error)
-    const code = err.code || 500;
-    res.status(code).json({ message: err.message });
-  }
-};
+      // jika berhasil
+      res.json({ 
+        message: "issue status successfully updated" 
+      });
+    } catch (err) {
+      console.error("PATCH STATUS ERROR:", err);
 
-module.exports = { getTasksController, updateTaskStatusController };
+      // default 500 (jika sistem tidak ada custom code error)
+      const code = err.code || 500;
+      res.status(code).json({ message: err.message });
+    }
+  };
+
+}
+
+module.exports = TaskManagementController;

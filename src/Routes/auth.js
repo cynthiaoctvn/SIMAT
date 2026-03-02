@@ -1,11 +1,20 @@
 const express = require("express");
 const router = express.Router();
-const authMiddleware = require("../middleware/auth");
-const { login, logout, me, updateProfile } = require("../controllers/userController");
 
-router.post("/login", login);
-router.post("/logout", logout);
-router.get("/me", authMiddleware, me);
-router.put("/edit-profile", authMiddleware, updateProfile);
+const authMiddleware = require("../middleware/auth");
+
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient();
+
+const UserService = require("../Services/UserServices");
+const UserController = require("../controllers/UserController");
+
+const userServiceInstance = new UserService(prisma);
+const userController = new UserController(userServiceInstance);
+
+router.post("/login", userController.login);
+router.post("/logout", userController.logout);
+router.get("/me", authMiddleware, userController.me);
+router.put("/edit-profile", authMiddleware, userController.updateProfile);
 
 module.exports = router;

@@ -1,5 +1,3 @@
-// Utility untuk menentukan parent test case berdasarkan suiteName
-// Contoh: "AT-CORE-0013-01" → "AT-CORE-0013"
 const { getParentTestCase } = require("../utils/groupTestcase");
 
 // Prisma Client untuk akses database
@@ -11,11 +9,7 @@ const getGroupedTestCases = async (req, res) => {
     // Ambil informasi user dari auth middleware
     const { role, id: userId } = req.user;
 
-    /**
-     * Ambil task
-     * DEV hanya melihat task yang di-assign ke dirinya
-     * Task yang di-hidden tidak diikutsertakan
-     */
+    //DEV hanya melihat task yang di-assign ke dirinya
     const tasks = await prisma.task_management.findMany({
       where:
         role === "dev"
