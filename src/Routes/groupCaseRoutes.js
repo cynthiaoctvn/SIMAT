@@ -5,7 +5,7 @@ const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 
 const TestCaseGroupService = require("../Services/testCaseGroupServices");
-const TestCaseGroupController = require("../Controllers/testCaseGroupController");
+const TestCaseGroupController = require("../Controllers/testcaseGroupController");
 
 const testCaseGroupServiceInstance = new TestCaseGroupService(prisma);
 const testCaseGroupControllerInstance = new TestCaseGroupController(testCaseGroupServiceInstance);

@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 const JenkinsService = require("../Services/jenkinsServices");
 const TestRunService = require("../Services/testRunServices");
 const DefectService = require("../Services/defectServices");
-const JenkinsController = require("../Controllers/JenkinsController");
+const JenkinsController = require("../Controllers/jenkinsController");
 
 const authMiddleware = require("../Middleware/auth");
 
