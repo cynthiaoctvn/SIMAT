@@ -1,10 +1,13 @@
 class ActionController {
   constructor(actionServices) {
     this.actionServices = actionServices;
+
+    this.reopenTask = this.reopenTask.bind(this);
+    this.completeTask = this.completeTask.bind(this);
   }
 
   // PATCH /api/issues/:id/reopen
-  reopenTaskController = async (req, res) => {
+  reopenTask = async (req, res) => {
     try {
       const taskId = Number(req.params.id);
 
@@ -25,7 +28,7 @@ class ActionController {
   };
 
   // PATCH /api/issues/:id/complete
-  completeTaskController = async (req, res) => {
+  completeTask = async (req, res) => {
     try {
       const taskId = Number(req.params.id);
 

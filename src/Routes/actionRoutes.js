@@ -13,18 +13,12 @@ const ActionController = require("../Controllers/actionController");
 const actionServicesInstance = new ActionServices(prisma);
 const actionController = new ActionController(actionServicesInstance);
 
-// Controller untuk reopen dan complete issue
-const {
-  completeTaskController,
-  reopenTaskController,
-} = actionController;
-
 // REOPEN ROUTE
 router.patch(
   "/issues/:id/reopen",
   authMiddleware, // cek token & set req.user
   requireQA, // cek role user dari req.user (harus QA)
-  reopenTaskController // controller reopen issue
+  actionController.reopenTask // controller reopen issue
 );
 
 // COMPLETE
@@ -32,7 +26,7 @@ router.patch(
   "/issues/:id/complete",
   authMiddleware, // cek token & set req.user
   requireQA, // cek role user dari req.user (harus QA)
-  completeTaskController // controller complete issue
+  actionController.completeTask // controller complete issue
 );
 
 module.exports = router;
