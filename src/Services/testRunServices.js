@@ -13,6 +13,34 @@ class TestRunService {
     };
   }
 
+  async getLatestAllureSummary() {
+    try {
+      const buildRes = await axios.get(
+        `${this.JENKINS_BASE_URL}/job/${this.JOB_NAME}/lastBuild/api/json`,
+        { auth: this.AUTH }
+      );
+
+      const buildNumber = buildRes.data.number;
+
+      const allureRes = await axios.get(
+        `${this.JENKINS_BASE_URL}/job/${this.JOB_NAME}/${buildNumber}/allure/widgets/summary.json`,
+        { auth: this.AUTH }
+      );
+
+      return {
+        buildNumber,
+        ...allureRes.data.statistic,
+      };
+    } catch (err) {
+      if (err.response?.status === 404) {
+        console.log("Allure report belum tersedia. Skip saveLatestTestRun.");
+        return null;
+      }
+
+      throw err;
+    }
+  }
+
   async saveLatestTestRun({ scope, target }) {
     if (!scope || !target) {
       throw new Error("'scope' and 'target' parameters are required.");
@@ -51,33 +79,6 @@ class TestRunService {
     });
   }
 
-  async getLatestAllureSummary() {
-    try {
-      const buildRes = await axios.get(
-        `${this.JENKINS_BASE_URL}/job/${this.JOB_NAME}/lastBuild/api/json`,
-        { auth: this.AUTH }
-      );
-
-      const buildNumber = buildRes.data.number;
-
-      const allureRes = await axios.get(
-        `${this.JENKINS_BASE_URL}/job/${this.JOB_NAME}/${buildNumber}/allure/widgets/summary.json`,
-        { auth: this.AUTH }
-      );
-
-      return {
-        buildNumber,
-        ...allureRes.data.statistic,
-      };
-    } catch (err) {
-      if (err.response?.status === 404) {
-        console.log("Allure report belum tersedia. Skip saveLatestTestRun.");
-        return null;
-      }
-
-      throw err;
-    }
-  }
 }
 
 module.exports = TestRunService;

@@ -12,7 +12,6 @@ const testCaseGroupControllerInstance = new TestCaseGroupController(testCaseGrou
 
 const authMiddleware = require("../Middleware/auth");
 
-// GET /grouped-testcases
 //  Mengambil daftar test case yang sudah dikelompokkan berdasarkan parent suite test case.
 router.get(
   "/grouped-testcases",
