@@ -207,7 +207,7 @@ export default function TaskManagement() {
   };
 
   // update status issue 
-  const updateIssueStatus = async (taskId, newColumnId) => {
+  const updateTaskStatus = async (taskId, newColumnId) => {
     const newStatus = columnToStatus(newColumnId);
     if (!newStatus) return;
 
@@ -333,7 +333,7 @@ export default function TaskManagement() {
 
     if (originColumn && targetColumn && originColumn !== targetColumn) {
       try {
-        await updateIssueStatus(String(active.id), targetColumn);
+        await updateTaskStatus(String(active.id), targetColumn);
 
         // AUTO REFRESH ISSUE STATUS DONE
         if (targetColumn === "done") {
