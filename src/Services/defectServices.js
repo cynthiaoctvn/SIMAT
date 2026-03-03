@@ -77,7 +77,7 @@ class DefectService {
   }
 
   // service ambil defect aktif based on testspecid
-  async getActiveIssueByTestSpecId(testSpecId) {
+  async getActiveIssue(testSpecId) {
     if (!testSpecId) throw new Error("testSpecId must be sent");
 
     // cari defect aktif berdasarkan spec id (fk)

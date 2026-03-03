@@ -29,7 +29,7 @@ class JenkinsController {
       }
 
       const activeDefect =
-        await this.defectService.getActiveIssueByTestSpecId(testSpecId);
+        await this.defectService.getActiveIssue(testSpecId);
 
       if (activeDefect) {
         const status = activeDefect.status;

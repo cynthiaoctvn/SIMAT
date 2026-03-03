@@ -39,7 +39,7 @@ class DefectController {
       }
 
       // services (get data)
-      const data = await this.defectService.getActiveIssueByTestSpecId(testSpecId);
+      const data = await this.defectService.getActiveIssue(testSpecId);
 
       return res.status(200).json({ data }); // data bisa null
     } catch (err) {
