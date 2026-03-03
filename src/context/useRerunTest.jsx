@@ -67,7 +67,7 @@ export function useRerunTest() {
       let finished = false;
       while (!finished) {
         const p = await fetch(
-          `${API_BASE_URL}/jenkins/build/${buildNumber}/progress`,
+          `${API_BASE_URL}/api/jenkins/build/${buildNumber}/progress`,
           { credentials: "include" }
         );
         const data = await p.json().catch(() => ({}));
