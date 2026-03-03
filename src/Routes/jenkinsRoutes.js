@@ -1,32 +1,45 @@
 const express = require("express");
-// Import controller untuk Rerun trigger Jenkins
-const { rerunSpec } = require("../controllers/jenkinsController");
-// Import controller untuk Resolve Queue Build Number Jenkins
-const { resolveQueueBuild } = require("../controllers/jenkinsController");
-// Import controller untuk mendapatkan progress build dari Jenkins
-const { getBuildProgressController } = require("../controllers/jenkinsController");
-// Import middleware autentikasi
-const authMiddleware = require("../Middleware/auth"); 
-
 const router = express.Router();
 
-// Route untuk Rerun Spec di Jenkins
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient();
+
+const JenkinsService = require("../Services/jenkinsServices");
+const TestRunService = require("../Services/testRunServices");
+const DefectService = require("../Services/defectServices");
+const JenkinsController = require("../Controllers/JenkinsController");
+
+const authMiddleware = require("../Middleware/auth");
+
+// ===== Instantiate Services =====
+const jenkinsService = new JenkinsService();
+const testRunService = new TestRunService(prisma);
+const defectService = new DefectService(prisma);
+
+// ===== Inject ke Controller =====
+const jenkinsController = new JenkinsController({
+  jenkinsService,
+  testRunService,
+  defectService,
+});
+
+// ===== Routes =====
 router.post(
-    "/jenkins/rerun/spec", 
-    authMiddleware,  // cek token & set req.user
-    rerunSpec   // controller rerun spec
+  "/jenkins/rerun/spec",
+  authMiddleware,
+  jenkinsController.rerunSpec
 );
-// Route untuk Resolve Queue Build Number di Jenkins
+
 router.get(
-    "/jenkins/queue/resolve", 
-    authMiddleware, // cek token & set req.user
-    resolveQueueBuild
+  "/jenkins/queue/resolve",
+  authMiddleware,
+  jenkinsController.resolveQueueBuild
 );
-// Route untuk mendapatkan progress build dari Jenkins
+
 router.get(
-    "/jenkins/build/:buildNumber/progress", 
-    authMiddleware, // cek token & set req.user
-    getBuildProgressController
+  "/jenkins/build/:buildNumber/progress",
+  authMiddleware,
+  jenkinsController.getBuildProgress
 );
 
 module.exports = router;
