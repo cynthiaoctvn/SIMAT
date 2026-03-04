@@ -38,19 +38,17 @@ class TaskManagementController {
       }
 
       await this.TaskManagementService.updateTaskStatus({
-        taskId: Number(req.params.id), // parameter ID issue yang mau diupdate
-        userId: req.user.id, // ID user yang melakukan update
-        newStatus: req.body.status, // status baru dari request body
+        taskId: Number(req.params.id), 
+        userId: req.user.id, 
+        newStatus: req.body.status, 
       });
 
-      // jika berhasil
       res.json({ 
         message: "issue status successfully updated" 
       });
     } catch (err) {
       console.error("PATCH STATUS ERROR:", err);
 
-      // default 500 (jika sistem tidak ada custom code error)
       const code = err.code || 500;
       res.status(code).json({ message: err.message });
     }
