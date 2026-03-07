@@ -610,7 +610,7 @@ export default function DetailSuites() {
                   />
                   Rerun Test
                 </button>
-                {/* Create defect hanya untuk QA dan hanya jika testcase tidak PASSED */}
+                {/* Create issue hanya untuk QA dan hanya jika testcase tidak PASSED */}
                 {testCase.status !== "PASSED" && user?.role === "qa" && (
                   <>
                     <button
@@ -634,7 +634,7 @@ export default function DetailSuites() {
                             : ""}
                         `}
                       />
-                      Create Defect
+                      Create Issue
                     </button>
                     <CreateDefectModal
                       transition
