@@ -18,7 +18,7 @@ router.patch(
   "/issues/:id/reopen",
   authMiddleware, // cek token & set req.user
   requireQA, // cek role user dari req.user (harus QA)
-  actionController.reopenTask // controller reopen issue
+  actionController.reopenTaskController // controller reopen issue
 );
 
 // COMPLETE
@@ -26,7 +26,7 @@ router.patch(
   "/issues/:id/complete",
   authMiddleware, // cek token & set req.user
   requireQA, // cek role user dari req.user (harus QA)
-  actionController.completeTask // controller complete issue
+  actionController.completeTaskController // controller complete issue
 );
 
 module.exports = router;
