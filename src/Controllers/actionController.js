@@ -2,8 +2,8 @@ class ActionController {
   constructor(actionServices) {
     this.actionServices = actionServices;
 
-    this.reopenTask = this.reopenTask.bind(this);
-    this.completeTask = this.completeTask.bind(this);
+    this.reopenTask = this.reopenTaskController.bind(this);
+    this.completeTask = this.completeTaskController.bind(this);
   }
 
   // PATCH /api/issues/:id/reopen

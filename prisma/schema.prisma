@@ -47,7 +47,7 @@ model task_management {
 
 model test_run {
   id         Int          @id @default(autoincrement())
-  scope      String
+  scope      String 
   scopeValue String
   totalPass  Int
   totalFail  Int
