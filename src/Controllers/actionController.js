@@ -7,7 +7,7 @@ class ActionController {
   }
 
   // PATCH /api/issues/:id/reopen
-  reopenTaskController = async (req, res) => {
+  async reopenTaskController (req, res) {
     try {
       const taskId = Number(req.params.id);
 
@@ -28,7 +28,7 @@ class ActionController {
   };
 
   // PATCH /api/issues/:id/complete
-  completeTaskController = async (req, res) => {
+  async completeTaskController (req, res) {
     try {
       const taskId = Number(req.params.id);
 
