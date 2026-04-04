@@ -107,7 +107,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f9f4f6]">
+    <div className="min-h-screen flex items-center justify-center bg-[#f9fafb]">
       <div className="bg-white rounded-3xl shadow-lg p-12 max-w-6xl w-full mx-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
           {/* Bagian Kiri - Gambar */}
