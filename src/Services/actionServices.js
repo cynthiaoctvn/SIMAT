@@ -17,7 +17,7 @@ class ActionServices {
       throw new Error("Issue has not been marked as Done");
     }
 
-    // Create issue baru
+    // reopen issue
     const newTask = await this.prisma.task_management.create({
       data: {
         testSpecId: oldTask.testSpecId,
