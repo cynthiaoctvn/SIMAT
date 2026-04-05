@@ -441,6 +441,7 @@ export default function DetailSuites() {
           This issue has been successfully reopened.
         </p>
       `,
+      showConfirmButton: false,
       timerProgressBar: true,
       timer: 3000,
     });
