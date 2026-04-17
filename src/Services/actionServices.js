@@ -17,6 +17,15 @@ class ActionServices {
       throw new Error("Issue has not been marked as Done");
     }
 
+    // hide task lama
+    await this.prisma.task_management.update({
+      where: { id: oldTask.id },
+      data: {
+        is_hidden: true,
+        updated_at: new Date(),
+      },
+    });
+
     // Create issue baru
     const newTask = await this.prisma.task_management.create({
       data: {
@@ -49,7 +58,6 @@ class ActionServices {
 
     return updatedTask;
   }
-
 
   async completeTask(taskId) {
     const task = await this.prisma.task_management.findUnique({
