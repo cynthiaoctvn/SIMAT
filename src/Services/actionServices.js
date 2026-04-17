@@ -26,7 +26,7 @@ class ActionServices {
       },
     });
 
-    // Create issue baru
+    // reopen issue
     const newTask = await this.prisma.task_management.create({
       data: {
         testSpecId: oldTask.testSpecId,

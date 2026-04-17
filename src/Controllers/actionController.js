@@ -2,12 +2,12 @@ class ActionController {
   constructor(actionServices) {
     this.actionServices = actionServices;
 
-    this.reopenTask = this.reopenTaskController.bind(this);
-    this.completeTask = this.completeTaskController.bind(this);
+    this.reopenTaskController = this.reopenTaskController.bind(this);
+    this.completeTaskController = this.completeTaskController.bind(this);
   }
 
   // PATCH /api/issues/:id/reopen
-  reopenTaskController = async (req, res) => {
+  async reopenTaskController(req, res) {
     try {
       const taskId = Number(req.params.id);
 
@@ -28,7 +28,7 @@ class ActionController {
   };
 
   // PATCH /api/issues/:id/complete
-  completeTaskController = async (req, res) => {
+  async completeTaskController(req, res) {
     try {
       const taskId = Number(req.params.id);
 
@@ -46,8 +46,7 @@ class ActionController {
 
       return res.status(500).json({ message: "Failed to complete issue" });
     }
-  };
-
+  }
 }
 
 module.exports = ActionController;
